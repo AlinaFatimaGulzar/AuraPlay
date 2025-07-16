@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1007139689537",
+    "project_id": "auraplay-22d08",
+    "storage_bucket": "auraplay-22d08.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1007139689537:android:d6c98892fc120fd1b3e2c0",
+        "android_client_info": {
+          "package_name": "com.example.auraplay"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBjXKzfTle-bei9huvmwuN1JkSeil2cq64"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

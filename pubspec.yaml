@@ -1,0 +1,70 @@
+name: auraplay
+description: A new Flutter project.
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.1.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.2
+  firebase_core: ^2.31.0
+  firebase_auth: ^4.17.8
+  cloud_firestore: ^4.15.8
+  provider: ^6.1.1
+  shared_preferences: ^2.2.2
+  package_info_plus: ^8.3.0
+  youtube_player_iframe: ^4.0.4
+  youtube_player_flutter: ^9.0.4
+  video_player: ^2.5.1
+  uuid: ^4.2.1
+  chewie: ^1.5.0
+  flutter_chat_ui: ^1.6.6
+  flutter_chat_types: ^3.6.1
+  flutter_animate: ^4.2.0
+  webview_flutter: ^4.4.2
+  animate_do: ^2.1.0
+  flutter_inappwebview: ^6.0.0
+  lottie: ^2.7.0
+  flutter_zoom_drawer: ^3.0.3
+  firebase_database: ^10.0.0
+  side_navigation: ^0.0.5
+  dio: ^5.4.2
+  permission_handler: ^11.3.1
+  path_provider: ^2.1.2
+  http: ^0.13.6
+  share_plus: ^7.2.1
+  image_gallery_saver: ^2.0.3
+
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+  flutter_launcher_icons: ^0.13.1  # ✅ Added for app icon generation
+
+flutter_icons:  # ✅ Icon configuration
+  android: true
+  ios: truefl
+  image_path: assets/app_icon.jpeg
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/background.png
+    - assets/google.jpg
+    - assets/Netflix.png
+    - assets/disney.png
+    - assets/primevideo.jpg
+    - assets/movies_0.jpg
+    - assets/profile.jpg
+    - assets/movies_1.jpg
+    - assets/movies_2.jpg
+    - assets/continue_0.jpg
+    - assets/continue_1.jpg
+    - assets/recommend_0.jpg
+    - assets/recommend_1.jpg
+    - assets/recommend_2.jpg
+    - assets/finding_dory.jpg

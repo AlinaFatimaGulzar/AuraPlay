@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Access to app-specific external storage -->
+    <external-files-path
+        name="external_files"
+        path="." />
+
+    <!-- Access to Downloads folder -->
+    <external-path
+        name="downloads"
+        path="Download/" />
+
+    <!-- Access to Movies folder -->
+    <external-path
+        name="movies"
+        path="Movies/" />
+
+    <!-- Access to DCIM (Camera videos/images) -->
+    <external-path
+        name="dcim"
+        path="DCIM/" />
+
+</paths>
