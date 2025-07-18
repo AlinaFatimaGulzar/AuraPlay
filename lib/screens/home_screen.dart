@@ -13,7 +13,7 @@ import 'package:auraplay/screens/profile_screen.dart';
 import 'package:auraplay/screens/party_lobby_screen.dart';
 import 'package:auraplay/screens/WatchPartyOptionsScreen.dart';
 import 'package:auraplay/screens/friends_screen.dart';
-import 'package:auraplay/screens/chat_screen.dart';
+import 'package:auraplay/screens/chat_hub_screen.dart'; // New import
 
 class HomeScreen extends StatefulWidget {
   @override
@@ -33,10 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const FavoritesScreen(),
       DownloadsScreen(),
       const FriendsScreen(),
-      ChatScreen(
-        friendId: 'some_user_id',
-        friendName: 'Friend Name',
-      ),
+      const ChatHubScreen(), // Updated screen for Chat Hub
       ProfileScreen(),
       const WatchPartyOptionsScreen(),
     ];
@@ -73,8 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             Text(
               "Welcome",
-              style:
-              TextStyle(color: theme.primaryColor, fontSize: 18),
+              style: TextStyle(color: theme.primaryColor, fontSize: 18),
             ),
           ],
         ),
@@ -174,18 +170,17 @@ class HomeContent extends StatelessWidget {
                 Navigator.pop(context);
                 final user = FirebaseAuth.instance.currentUser;
                 if (user != null) {
-                  // Save video ID instead of title as document ID
                   await FirebaseFirestore.instance
                       .collection('Users')
                       .doc(user.uid)
                       .collection('Downloads')
-                      .doc(doc.id)  // Use video document ID
+                      .doc(doc.id)
                       .set({
-                    'videoId': doc.id,  // Save video ID for download reference
+                    'videoId': doc.id,
                     'title': item.title,
                     'thumbnailUrl': item.thumbnailUrl,
                     'description': item.description,
-                    'downloadUrl': data['downloadUrl'] ?? '',  // Use downloadUrl from Videos collection
+                    'downloadUrl': data['downloadUrl'] ?? '',
                   });
 
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -262,9 +257,9 @@ class HomeContent extends StatelessWidget {
                 itemCount: documents.length,
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 16,
-                  childAspectRatio: 0.68,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.75, // Smaller and professional look
                 ),
                 itemBuilder: (context, index) {
                   final doc = documents[index];
@@ -280,15 +275,15 @@ class HomeContent extends StatelessWidget {
                     onLongPress: () => _showMovieOptions(context, doc),
                     child: Container(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(12),
                         color: Colors.white,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.grey.shade300,
-                            blurRadius: 10,
-                            spreadRadius: 2,
-                            offset: const Offset(2, 4),
-                          )
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 8,
+                            spreadRadius: 1,
+                            offset: const Offset(0, 2),
+                          ),
                         ],
                       ),
                       child: Column(
@@ -296,10 +291,10 @@ class HomeContent extends StatelessWidget {
                         children: [
                           ClipRRect(
                             borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(15)),
+                                top: Radius.circular(12)),
                             child: Image.network(
                               item.thumbnailUrl,
-                              height: 140,
+                              height: 120,
                               width: double.infinity,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) {
@@ -308,18 +303,21 @@ class HomeContent extends StatelessWidget {
                               },
                             ),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
                             child: Text(
                               item.title,
                               style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
                               ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                             ),
                           ),
+                          const SizedBox(height: 8),
                         ],
                       ),
                     ),

@@ -15,6 +15,7 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final currentUserId = FirebaseAuth.instance.currentUser!.uid;
   final TextEditingController messageController = TextEditingController();
+  final ScrollController scrollController = ScrollController();
   late final String chatId;
 
   @override
@@ -24,26 +25,43 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   String _getChatId(String uid1, String uid2) {
-    return (uid1.compareTo(uid2) < 0) ? '$uid1\_$uid2' : '$uid2\_$uid1';
+    return (uid1.compareTo(uid2) < 0) ? '${uid1}_$uid2' : '${uid2}_$uid1';
   }
 
   void _sendMessage() async {
     final text = messageController.text.trim();
     if (text.isEmpty) return;
 
-    final message = {
-      'sender': currentUserId,
-      'text': text,
-      'timestamp': FieldValue.serverTimestamp(),
-    };
+    try {
+      final message = {
+        'sender': currentUserId,
+        'text': text,
+        'timestamp': FieldValue.serverTimestamp(),
+      };
 
-    await FirebaseFirestore.instance
-        .collection('chats')
-        .doc(chatId)
-        .collection('messages')
-        .add(message);
+      await FirebaseFirestore.instance
+          .collection('chats')
+          .doc(chatId)
+          .collection('messages')
+          .add(message);
 
-    messageController.clear();
+      messageController.clear();
+
+      // Auto-scroll to bottom after sending
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (scrollController.hasClients) {
+          scrollController.animateTo(
+            scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Failed to send message: $e")),
+      );
+    }
   }
 
   @override
@@ -64,11 +82,18 @@ class _ChatScreenState extends State<ChatScreen> {
                   .orderBy('timestamp', descending: false)
                   .snapshots(),
               builder: (context, snapshot) {
-                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return const Center(child: Text("No messages yet."));
+                }
 
                 final messages = snapshot.data!.docs;
 
                 return ListView.builder(
+                  controller: scrollController,
                   padding: const EdgeInsets.all(12),
                   itemCount: messages.length,
                   itemBuilder: (context, index) {
@@ -86,7 +111,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
-                          msg['text'],
+                          msg['text'] ?? '',
                           style: TextStyle(
                             color: isMe ? Colors.white : Colors.black,
                             fontSize: 16,

@@ -34,6 +34,7 @@ class FriendRequestsScreen extends StatelessWidget {
             itemBuilder: (context, index) {
               final request = requests[index];
               final fromUid = request['from'];
+              final requestId = request.id;
 
               return FutureBuilder<DocumentSnapshot>(
                 future: FirebaseFirestore.instance.collection('users').doc(fromUid).get(),
@@ -59,11 +60,11 @@ class FriendRequestsScreen extends StatelessWidget {
                         children: [
                           IconButton(
                             icon: const Icon(Icons.check_circle, color: Colors.green),
-                            onPressed: () => _acceptRequest(request.id, fromUid),
+                            onPressed: () => _acceptRequest(requestId, fromUid),
                           ),
                           IconButton(
                             icon: const Icon(Icons.cancel, color: Colors.red),
-                            onPressed: () => _rejectRequest(request.id),
+                            onPressed: () => _rejectRequest(requestId, fromUid),
                           ),
                         ],
                       ),
@@ -80,28 +81,47 @@ class FriendRequestsScreen extends StatelessWidget {
 
   Future<void> _acceptRequest(String requestId, String senderUid) async {
     final batch = FirebaseFirestore.instance.batch();
+
     final currentUserRef = FirebaseFirestore.instance.collection('users').doc(currentUserId);
     final senderRef = FirebaseFirestore.instance.collection('users').doc(senderUid);
     final requestRef = FirebaseFirestore.instance.collection('friend_requests').doc(requestId);
 
     batch.update(currentUserRef, {
       'friends': FieldValue.arrayUnion([senderUid]),
-      'friendRequests': FieldValue.arrayRemove([senderUid])
+      'friendRequests': FieldValue.arrayRemove([requestId]),
     });
 
     batch.update(senderRef, {
       'friends': FieldValue.arrayUnion([currentUserId]),
-      'friendRequests': FieldValue.arrayRemove([currentUserId])
+      'friendRequests': FieldValue.arrayRemove([requestId]),
     });
 
-    batch.update(requestRef, {'status': 'accepted'});
+    batch.update(requestRef, {
+      'status': 'accepted',
+    });
 
     await batch.commit();
   }
 
-  Future<void> _rejectRequest(String requestId) async {
-    await FirebaseFirestore.instance.collection('friend_requests').doc(requestId).update({
+  Future<void> _rejectRequest(String requestId, String senderUid) async {
+    final batch = FirebaseFirestore.instance.batch();
+
+    final currentUserRef = FirebaseFirestore.instance.collection('users').doc(currentUserId);
+    final senderRef = FirebaseFirestore.instance.collection('users').doc(senderUid);
+    final requestRef = FirebaseFirestore.instance.collection('friend_requests').doc(requestId);
+
+    batch.update(currentUserRef, {
+      'friendRequests': FieldValue.arrayRemove([requestId]),
+    });
+
+    batch.update(senderRef, {
+      'friendRequests': FieldValue.arrayRemove([requestId]),
+    });
+
+    batch.update(requestRef, {
       'status': 'rejected',
     });
+
+    await batch.commit();
   }
 }

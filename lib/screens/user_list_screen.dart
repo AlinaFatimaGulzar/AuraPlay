@@ -29,41 +29,49 @@ class UserListScreen extends StatelessWidget {
               final name = user['name'];
 
               return FutureBuilder<DocumentSnapshot>(
-                future: FirebaseFirestore.instance.collection('users').doc(currentUserId).get(),
-                builder: (context, friendSnapshot) {
-                  if (!friendSnapshot.hasData) return const SizedBox();
+                future: FirebaseFirestore.instance.collection('friend_requests').doc('${currentUserId}_$uid').get(),
+                builder: (context, requestSnapshot) {
+                  bool alreadyRequested = false;
+                  bool isFriend = false;
 
-                  final currentUserData = friendSnapshot.data!;
-                  final friends = List.from(currentUserData['friends'] ?? []);
-                  final requests = List.from(currentUserData['friendRequests'] ?? []);
+                  return FutureBuilder<DocumentSnapshot>(
+                    future: FirebaseFirestore.instance.collection('users').doc(currentUserId).get(),
+                    builder: (context, friendSnapshot) {
+                      if (!friendSnapshot.hasData) return const SizedBox();
 
-                  bool isFriend = friends.contains(uid);
-                  bool alreadyRequested = requests.contains(uid);
+                      final currentUserData = friendSnapshot.data!;
+                      final friends = List.from(currentUserData['friends'] ?? []);
 
-                  return Card(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    color: Colors.grey.shade100,
-                    elevation: 4,
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: Colors.deepPurple,
-                        child: Icon(Icons.person, color: Colors.white),
-                      ),
-                      title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      trailing: isFriend
-                          ? const Text("Friend", style: TextStyle(color: Colors.green))
-                          : alreadyRequested
-                          ? const Text("Requested", style: TextStyle(color: Colors.orange))
-                          : ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.deepPurple,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      isFriend = friends.contains(uid);
+                      alreadyRequested = requestSnapshot.data?.exists == true &&
+                          requestSnapshot.data!['status'] == 'pending';
+
+                      return Card(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        color: Colors.grey.shade100,
+                        elevation: 4,
+                        margin: const EdgeInsets.symmetric(vertical: 8),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: Colors.deepPurple,
+                            child: Icon(Icons.person, color: Colors.white),
+                          ),
+                          title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          trailing: isFriend
+                              ? const Text("Friend", style: TextStyle(color: Colors.green))
+                              : alreadyRequested
+                              ? const Text("Requested", style: TextStyle(color: Colors.orange))
+                              : ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.deepPurple,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () => _sendFriendRequest(uid),
+                            child: const Text("Send Request"),
+                          ),
                         ),
-                        onPressed: () => _sendFriendRequest(uid),
-                        child: const Text("Send Request"),
-                      ),
-                    ),
+                      );
+                    },
                   );
                 },
               );
@@ -75,22 +83,26 @@ class UserListScreen extends StatelessWidget {
   }
 
   Future<void> _sendFriendRequest(String receiverUid) async {
-    final requestDoc = FirebaseFirestore.instance.collection('friend_requests').doc();
-    await requestDoc.set({
+    final requestId = "${currentUserId}_$receiverUid";
+    final requestRef = FirebaseFirestore.instance.collection('friend_requests').doc(requestId);
+
+    final existingRequest = await requestRef.get();
+    if (existingRequest.exists) return; // Prevent duplicates
+
+    await requestRef.set({
       'from': currentUserId,
       'to': receiverUid,
       'status': 'pending',
       'timestamp': FieldValue.serverTimestamp(),
     });
 
-    // Update sender’s record
+    // Optional: Track request ID in both users for faster access
     await FirebaseFirestore.instance.collection('users').doc(currentUserId).update({
-      'friendRequests': FieldValue.arrayUnion([receiverUid])
+      'friendsRequest': FieldValue.arrayUnion([requestId])
     });
 
-    // Update receiver’s record
     await FirebaseFirestore.instance.collection('users').doc(receiverUid).update({
-      'friendRequests': FieldValue.arrayUnion([currentUserId])
+      'friendsRequest': FieldValue.arrayUnion([requestId])
     });
   }
 }

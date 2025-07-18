@@ -1,4 +1,3 @@
-// friend_list_screen.dart
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -13,14 +12,27 @@ class FriendListScreen extends StatelessWidget {
     final currentUid = FirebaseAuth.instance.currentUser!.uid;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Friends')),
+      appBar: AppBar(
+        title: const Text('My Friends'),
+        backgroundColor: Colors.deepPurple,
+      ),
       body: FutureBuilder<DocumentSnapshot>(
         future: FirebaseFirestore.instance.collection('users').doc(currentUid).get(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData) return const CircularProgressIndicator();
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (!snapshot.hasData || !snapshot.data!.exists) {
+            return const Center(child: Text('User not found.'));
+          }
 
           final userDoc = snapshot.data!;
           final List<dynamic> friends = userDoc['friends'] ?? [];
+
+          if (friends.isEmpty) {
+            return const Center(child: Text('You have no friends yet.'));
+          }
 
           return ListView.builder(
             itemCount: friends.length,
@@ -30,19 +42,35 @@ class FriendListScreen extends StatelessWidget {
               return FutureBuilder<DocumentSnapshot>(
                 future: FirebaseFirestore.instance.collection('users').doc(friendUid).get(),
                 builder: (context, friendSnap) {
-                  if (!friendSnap.hasData) return const SizedBox();
-                  final friend = friendSnap.data!;
+                  if (friendSnap.connectionState == ConnectionState.waiting) {
+                    return const ListTile(
+                      title: Text("Loading friend..."),
+                    );
+                  }
+
+                  if (!friendSnap.hasData || !friendSnap.data!.exists) {
+                    return const SizedBox(); // skip invalid user
+                  }
+
+                  final friendData = friendSnap.data!;
+                  final friendName = friendData['name'] ?? 'No Name';
+                  final friendEmail = friendData['email'] ?? '';
 
                   return ListTile(
-                    title: Text(friend['name'] ?? 'No name'),
-                    subtitle: Text(friend['email'] ?? ''),
+                    leading: const CircleAvatar(
+                      backgroundColor: Colors.deepPurple,
+                      child: Icon(Icons.person, color: Colors.white),
+                    ),
+                    title: Text(friendName),
+                    subtitle: Text(friendEmail),
+                    trailing: const Icon(Icons.chat),
                     onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => ChatScreen(
                             friendId: friendUid,
-                            friendName: friend['name'] ?? '',
+                            friendName: friendName,
                           ),
                         ),
                       );

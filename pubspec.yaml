@@ -36,6 +36,8 @@ dependencies:
   http: ^0.13.6
   share_plus: ^7.2.1
   image_gallery_saver: ^2.0.3
+  firebase_messaging: ^14.7.9
+
 
 
 dev_dependencies:
@@ -44,10 +46,10 @@ dev_dependencies:
   flutter_lints: ^3.0.1
   flutter_launcher_icons: ^0.13.1  # ✅ Added for app icon generation
 
-flutter_icons:  # ✅ Icon configuration
+flutter_icons:
   android: true
-  ios: truefl
-  image_path: assets/app_icon.jpeg
+  ios: false                      # set to true if you want iOS icons too
+  image_path: "assets/icon/icon.png"  # your icon path
 
 flutter:
   uses-material-design: true
