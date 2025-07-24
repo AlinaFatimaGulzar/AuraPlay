@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
-import 'package:auraplay/widgets/chat_section.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:auraplay/widgets/emoji_picker_widget.dart';
 import 'package:auraplay/widgets/chat_message_bubble.dart';
 
@@ -23,10 +24,25 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
+  String? _replyTo;
+  String? currentUserId;
+  String? currentUserName;
+
   @override
   void initState() {
     super.initState();
+    loadUserDetails();
     loadVideo();
+  }
+
+  Future<void> loadUserDetails() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      currentUserId = user.uid;
+      setState(() {
+        currentUserName = user.displayName ?? "User";
+      });
+    }
   }
 
   Future<void> loadVideo() async {
@@ -44,11 +60,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       final partyData = partySnapshot.data() as Map<String, dynamic>;
       final videoId = partyData['videoId'];
 
-      if (videoId == null) {
-        setState(() => _error = "No video selected");
-        return;
-      }
-
       final videoSnapshot = await FirebaseFirestore.instance
           .collection('Videos')
           .doc(videoId)
@@ -62,11 +73,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       final videoData = videoSnapshot.data() as Map<String, dynamic>;
       final videoUrl = videoData['videoUrl'];
 
-      if (videoUrl == null || videoUrl.isEmpty) {
-        setState(() => _error = "Invalid YouTube URL");
-        return;
-      }
-
       final ytId = YoutubePlayer.convertUrlToId(videoUrl);
       if (ytId == null) {
         setState(() => _error = "Unable to extract YouTube video ID");
@@ -75,10 +81,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
       _youtubeController = YoutubePlayerController(
         initialVideoId: ytId,
-        flags: const YoutubePlayerFlags(
-          autoPlay: true,
-          mute: false,
-        ),
+        flags: const YoutubePlayerFlags(autoPlay: true, mute: false),
       );
 
       setState(() => _isLoading = false);
@@ -87,30 +90,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    _youtubeController?.dispose();
-    _messageController.dispose();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
   void sendMessage(String text) async {
     if (text.trim().isEmpty) return;
-
     await FirebaseFirestore.instance
         .collection('parties')
         .doc(widget.partyId)
         .collection('messages')
         .add({
-      'text': text,
+      'text': text.trim(),
       'timestamp': FieldValue.serverTimestamp(),
-      'sender': 'User',
+      'senderId': currentUserId,
+      'senderName': currentUserName ?? 'User',
+      if (_replyTo != null) 'replyTo': _replyTo,
     });
-
     _messageController.clear();
-
-    // Add short delay to ensure the new message appears before scrolling
+    _replyTo = null;
     Future.delayed(const Duration(milliseconds: 100), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -122,151 +116,199 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     });
   }
 
+  Future<bool> _onWillPop() async {
+    return await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave Party?'),
+        content: const Text('Are you sure you want to leave this party?'),
+        actions: [
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          ElevatedButton(
+            child: const Text('Leave'),
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+      ),
+    ) ?? false;
+  }
+
+  @override
+  void dispose() {
+    _youtubeController?.dispose();
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F3FD),
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator(color: Color(0xFFE6E6FA) // Light lavender
-        ))
-            : _error != null
-            ? Center(child: Text(_error!, style: const TextStyle(color: Colors.redAccent)))
-            : Column(
-          children: [
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFD6C6F2), Color(0xFFE4D9F7)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.purpleAccent.withOpacity(0.2),
-                      blurRadius: 30,
-                      spreadRadius: 1,
-                      offset: const Offset(0, 12),
-                    )
+    return WillPopScope(
+      onWillPop: _onWillPop,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+              ? Center(child: Text(_error!))
+              : Column(
+            children: [
+              Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFF6C63FF),
+                  borderRadius:
+                  BorderRadius.vertical(bottom: Radius.circular(20)),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      onPressed: () async {
+                        bool confirm = await _onWillPop();
+                        if (confirm) Navigator.pop(context);
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                    const Text(
+                      'Watch Party Video',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
                   ],
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: YoutubePlayer(
-                    controller: _youtubeController!,
-                    showVideoProgressIndicator: true,
-                    progressIndicatorColor: Colors.white,
-                  ),
+              ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: YoutubePlayer(
+                  controller: _youtubeController!,
+                  showVideoProgressIndicator: true,
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              icon: Icon(_youtubeController!.value.isPlaying
-                  ? Icons.pause
-                  : Icons.play_arrow),
-              label: Text(_youtubeController!.value.isPlaying ? "Pause" : "Play"),
-              onPressed: () {
-                setState(() {
-                  if (_youtubeController!.value.isPlaying) {
-                    _youtubeController!.pause();
-                  } else {
-                    _youtubeController!.play();
-                  }
-                });
-              },
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
-                backgroundColor: const Color(0xFFCBB6F5),
-                foregroundColor: Colors.white,
-                shadowColor: const Color(0xFFE6E6FA),
-                elevation: 10,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                textStyle: const TextStyle(fontSize: 16),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('parties')
-                          .doc(widget.partyId)
-                          .collection('messages')
-                          .orderBy('timestamp')
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        if (!snapshot.hasData) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-                        final messages = snapshot.data!.docs;
-                        return ListView.builder(
-                          controller: _scrollController,
-                          reverse: true,
-                          itemCount: messages.length,
-                          itemBuilder: (context, index) {
-                            final data = messages[messages.length - 1 - index].data() as Map<String, dynamic>;
-                            return ChatMessageBubble(
-                              message: data['text'] ?? '',
-                              sender: data['sender'] ?? 'User',
-                              isMe: data['sender'] == 'User',
-                            );
-                          },
-                        );
+              Expanded(
+                child: StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('parties')
+                      .doc(widget.partyId)
+                      .collection('messages')
+                      .orderBy('timestamp')
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final messages = snapshot.data!.docs;
+                    return ListView.builder(
+                      controller: _scrollController,
+                      reverse: true,
+                      itemCount: messages.length,
+                      itemBuilder: (context, index) {
+                        final msg = messages[messages.length - 1 - index];
+                        final data = msg.data() as Map<String, dynamic>;
+                        final isMe = data['senderId'] == currentUserId;
 
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _messageController,
-                            decoration: InputDecoration(
-                              hintText: 'Type a message...',
-                              fillColor: Colors.white,
-                              filled: true,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(30),
-                                borderSide: BorderSide.none,
-                              ),
+                        return Container(
+                          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                          alignment:
+                          isMe ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
+                            decoration: BoxDecoration(
+                              color: isMe ? const Color(0xFF6C63FF) : Colors.grey.shade300,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  data['senderName'] ?? 'User',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: isMe ? Colors.white70 : Colors.black54,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  data['text'] ?? '',
+                                  style: TextStyle(
+                                    color: isMe ? Colors.white : Colors.black87,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                if (data['replyTo'] != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4.0),
+                                    child: Text(
+                                      "↪ ${data['replyTo']}",
+                                      style: TextStyle(
+                                        fontStyle: FontStyle.italic,
+                                        fontSize: 12,
+                                        color: isMe ? Colors.white60 : Colors.grey.shade700,
+                                      ),
+                                    ),
+                                  )
+                              ],
                             ),
                           ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+              if (_replyTo != null)
+                Container(
+                  color: Colors.grey.shade200,
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text("Replying to: $_replyTo")),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() => _replyTo = null),
+                      )
+                    ],
+                  ),
+                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: TextField(
+                        controller: _messageController,
+                        decoration: InputDecoration(
+                          hintText: 'Type a message...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.emoji_emotions_outlined),
-                          onPressed: () => setState(() => _isEmojiVisible = !_isEmojiVisible),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.send, color: Colors.deepPurple),
-                          onPressed: () => sendMessage(_messageController.text),
-                        )
-                      ],
+                      ),
                     ),
                   ),
-                  if (_isEmojiVisible)
-                    EmojiPickerWidget(
-                      onEmojiSelected: (emoji) {
-                        _messageController.text += emoji;
-                      },
-                    )
+                  IconButton(
+                    icon: const Icon(Icons.send, color: Color(0xFF6C63FF)),
+                    onPressed: () => sendMessage(_messageController.text),
+                  ),
                 ],
               ),
-            )
-          ],
+              if (_isEmojiVisible)
+                EmojiPickerWidget(
+                  onEmojiSelected: (emoji) {
+                    _messageController.text += emoji;
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );

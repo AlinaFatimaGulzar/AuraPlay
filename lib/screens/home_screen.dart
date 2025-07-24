@@ -1,6 +1,4 @@
-// ignore_for_file: use_key_in_widget_constructors
-
-import 'dart:ui'; // Added for ImageFilter
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -13,7 +11,7 @@ import 'package:auraplay/screens/profile_screen.dart';
 import 'package:auraplay/screens/party_lobby_screen.dart';
 import 'package:auraplay/screens/WatchPartyOptionsScreen.dart';
 import 'package:auraplay/screens/friends_screen.dart';
-import 'package:auraplay/screens/chat_hub_screen.dart'; // New import
+import 'package:auraplay/screens/chat_hub_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   @override
@@ -33,9 +31,9 @@ class _HomeScreenState extends State<HomeScreen> {
       const FavoritesScreen(),
       DownloadsScreen(),
       const FriendsScreen(),
-      const ChatHubScreen(), // Updated screen for Chat Hub
-      ProfileScreen(),
+      const ChatHubScreen(),
       const WatchPartyOptionsScreen(),
+      ProfileScreen(),
     ];
   }
 
@@ -56,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final user = _auth.currentUser;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -65,8 +64,14 @@ class _HomeScreenState extends State<HomeScreen> {
         elevation: 0,
         title: Row(
           children: [
-            const CircleAvatar(
-                backgroundImage: AssetImage("assets/profile.jpg")),
+            CircleAvatar(
+              backgroundImage: user?.photoURL != null
+                  ? NetworkImage(user!.photoURL!) as ImageProvider
+                  : const AssetImage("assets/profile.jpg"),
+              child: user?.photoURL == null
+                  ? Icon(Icons.person, color: theme.primaryColor)
+                  : null,
+            ),
             const SizedBox(width: 10),
             Text(
               "Welcome",
@@ -93,23 +98,62 @@ class _HomeScreenState extends State<HomeScreen> {
         type: BottomNavigationBarType.fixed,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.favorite), label: "Favorites"),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.file_download), label: "Downloads"),
+          BottomNavigationBarItem(icon: Icon(Icons.favorite), label: "Favorites"),
+          BottomNavigationBarItem(icon: Icon(Icons.file_download), label: "Downloads"),
           BottomNavigationBarItem(icon: Icon(Icons.people), label: "Friends"),
           BottomNavigationBarItem(icon: Icon(Icons.chat), label: "Chat"),
+          BottomNavigationBarItem(icon: Icon(Icons.group), label: "Watch Party"),
           BottomNavigationBarItem(icon: Icon(Icons.person), label: "Profile"),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.group), label: "Watch Party"),
         ],
       ),
     );
   }
 }
 
-class HomeContent extends StatelessWidget {
+class HomeContent extends StatefulWidget {
   const HomeContent();
+
+  @override
+  State<HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<HomeContent> {
+  final TextEditingController _searchController = TextEditingController();
+  List<QueryDocumentSnapshot> _searchResults = [];
+
+  void _searchVideo(String query) async {
+    if (query.isEmpty) {
+      setState(() => _searchResults = []);
+      return;
+    }
+
+    final snapshot = await FirebaseFirestore.instance
+        .collection('Videos')
+        .where('title', isGreaterThanOrEqualTo: query)
+        .where('title', isLessThanOrEqualTo: query + '\uf8ff')
+        .get();
+
+    setState(() => _searchResults = snapshot.docs);
+  }
+
+  void _playVideo(QueryDocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    final item = MediaItem(
+      title: data['title'] ?? '',
+      thumbnailUrl: data['thumbnailUrl'] ?? '',
+      videoUrl: data['videoUrl'] ?? '',
+      description: data['description'] ?? '',
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WatchNowScreen(mediaItem: item),
+      ),
+    );
+    _searchController.clear();
+    setState(() => _searchResults.clear());
+  }
 
   void _showMovieOptions(BuildContext context, QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -156,9 +200,7 @@ class HomeContent extends StatelessWidget {
                       .set(item.toMap());
 
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                        content:
-                        Text('${item.title} added to favorites!')),
+                    SnackBar(content: Text('${item.title} added to favorites!')),
                   );
                 }
               },
@@ -184,9 +226,7 @@ class HomeContent extends StatelessWidget {
                   });
 
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                        content:
-                        Text('${item.title} added to downloads!')),
+                    SnackBar(content: Text('${item.title} added to downloads!')),
                   );
                 }
               },
@@ -207,6 +247,8 @@ class HomeContent extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextField(
+            controller: _searchController,
+            onChanged: _searchVideo,
             decoration: InputDecoration(
               hintText: "Find Your Movies",
               filled: true,
@@ -219,6 +261,24 @@ class HomeContent extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+
+          // Suggestion List
+          if (_searchResults.isNotEmpty)
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _searchResults.length,
+              itemBuilder: (_, index) {
+                final doc = _searchResults[index];
+                final title = (doc.data() as Map<String, dynamic>)['title'] ?? '';
+                return ListTile(
+                  title: Text(title),
+                  onTap: () => _playVideo(doc),
+                );
+              },
+            ),
+
+          const SizedBox(height: 10),
           Text(
             "Trending Now",
             style: TextStyle(
@@ -228,28 +288,21 @@ class HomeContent extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('Videos').snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return Center(
-                  child: CircularProgressIndicator(color: theme.primaryColor),
-                );
+                return Center(child: CircularProgressIndicator(color: theme.primaryColor));
               }
               if (snapshot.hasError) {
-                return Center(
-                  child: Text("Error loading movies",
-                      style: TextStyle(color: theme.primaryColor)),
-                );
+                return Center(child: Text("Error loading movies"));
               }
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                return Center(
-                  child: Text("No movies found",
-                      style: TextStyle(color: theme.primaryColor)),
-                );
+                return Center(child: Text("No movies found"));
               }
 
-              List<QueryDocumentSnapshot> documents = snapshot.data!.docs;
+              final documents = snapshot.data!.docs;
 
               return GridView.builder(
                 shrinkWrap: true,
@@ -257,9 +310,9 @@ class HomeContent extends StatelessWidget {
                 itemCount: documents.length,
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 0.75, // Smaller and professional look
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.75, // Adjusted for better aspect ratio
                 ),
                 itemBuilder: (context, index) {
                   final doc = documents[index];
@@ -280,7 +333,7 @@ class HomeContent extends StatelessWidget {
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withOpacity(0.05),
-                            blurRadius: 8,
+                            blurRadius: 6,
                             spreadRadius: 1,
                             offset: const Offset(0, 2),
                           ),
@@ -290,34 +343,27 @@ class HomeContent extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           ClipRRect(
-                            borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(12)),
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                             child: Image.network(
                               item.thumbnailUrl,
-                              height: 120,
+                              height: 100, // Reduced height
                               width: double.infinity,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return const Icon(Icons.broken_image,
-                                    size: 100, color: Colors.grey);
-                              },
+                              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 60),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 6),
                             child: Text(
                               item.title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                         ],
                       ),
                     ),

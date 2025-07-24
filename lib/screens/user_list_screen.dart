@@ -26,24 +26,21 @@ class UserListScreen extends StatelessWidget {
             itemBuilder: (context, index) {
               final user = users[index];
               final uid = user.id;
-              final name = user['name'];
+              final name = user['name'] ?? 'No Name';
 
               return FutureBuilder<DocumentSnapshot>(
                 future: FirebaseFirestore.instance.collection('friend_requests').doc('${currentUserId}_$uid').get(),
                 builder: (context, requestSnapshot) {
-                  bool alreadyRequested = false;
-                  bool isFriend = false;
-
                   return FutureBuilder<DocumentSnapshot>(
                     future: FirebaseFirestore.instance.collection('users').doc(currentUserId).get(),
                     builder: (context, friendSnapshot) {
-                      if (!friendSnapshot.hasData) return const SizedBox();
+                      if (!friendSnapshot.hasData || !friendSnapshot.data!.exists) return const SizedBox();
 
-                      final currentUserData = friendSnapshot.data!;
-                      final friends = List.from(currentUserData['friends'] ?? []);
+                      final currentUserData = friendSnapshot.data!.data() as Map<String, dynamic>;
+                      final friends = List<String>.from(currentUserData['friends'] ?? []);
 
-                      isFriend = friends.contains(uid);
-                      alreadyRequested = requestSnapshot.data?.exists == true &&
+                      final isFriend = friends.contains(uid);
+                      final alreadyRequested = requestSnapshot.data?.exists == true &&
                           requestSnapshot.data!['status'] == 'pending';
 
                       return Card(
@@ -87,7 +84,7 @@ class UserListScreen extends StatelessWidget {
     final requestRef = FirebaseFirestore.instance.collection('friend_requests').doc(requestId);
 
     final existingRequest = await requestRef.get();
-    if (existingRequest.exists) return; // Prevent duplicates
+    if (existingRequest.exists) return;
 
     await requestRef.set({
       'from': currentUserId,
@@ -96,13 +93,12 @@ class UserListScreen extends StatelessWidget {
       'timestamp': FieldValue.serverTimestamp(),
     });
 
-    // Optional: Track request ID in both users for faster access
     await FirebaseFirestore.instance.collection('users').doc(currentUserId).update({
-      'friendsRequest': FieldValue.arrayUnion([requestId])
+      'friendRequests': FieldValue.arrayUnion([requestId])
     });
 
     await FirebaseFirestore.instance.collection('users').doc(receiverUid).update({
-      'friendsRequest': FieldValue.arrayUnion([requestId])
+      'friendRequests': FieldValue.arrayUnion([requestId])
     });
   }
 }

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'party_lobby_screen.dart';
-import 'package:auraplay/screens/available_parties_screen.dart';
 import 'package:auraplay/screens/create_party_screen.dart';
-
+import 'package:auraplay/screens/available_parties_screen.dart';
+import 'package:auraplay/screens/join_party_screen.dart'; // ✅ Correct import added
 
 class WatchPartyOptionsScreen extends StatelessWidget {
   const WatchPartyOptionsScreen({super.key});
@@ -39,10 +38,7 @@ class WatchPartyOptionsScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const PartyLobbyScreen(
-                    partyId: 'party-123', // placeholder, replace with user input if needed
-                    joinMode: true,
-                  ),
+                  builder: (context) =>  JoinPartyScreen(), // ✅ Corrected screen
                 ),
               );
             },

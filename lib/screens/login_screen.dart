@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import '../providers/theme_provider.dart';
 import 'home_screen.dart';
@@ -18,24 +19,30 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
 
+  Future<void> initializeFirebase(BuildContext context) async {
+    try {
+      await Firebase.initializeApp();
+    } catch (e) {
+      debugPrint("Firebase initialization error: $e");
+    }
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
-
     try {
+      await initializeFirebase(context);
       await _auth.signInWithEmailAndPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
-
-      Navigator.pushReplacementNamed(context, '/home');
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => HomeScreen()));
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Login failed: ${e.toString()}")),
       );
     }
-
     setState(() => _isLoading = false);
   }
 
@@ -53,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
       case 'gradient':
         background = BoxDecoration(
           gradient: LinearGradient(
-            colors: [Colors.purple.shade400, Colors.deepPurple.shade900],
+            colors: [Colors.deepPurple.shade700, Colors.purple.shade300],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -77,7 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: Container(
         decoration: background,
-        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Center(
           child: SingleChildScrollView(
             child: Form(
@@ -102,8 +109,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 20),
                   TextButton(
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SignupScreen())),
-                    child: Text("Don't have an account? Sign up", style: TextStyle(color: titleColor)),
+                    onPressed: () {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (_) => SignupScreen()),
+                      );
+                    },
+                    child: Text("Don't have an account? Sign Up", style: TextStyle(color: titleColor)),
                   ),
                 ],
               ),
@@ -114,7 +126,14 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildInputField(TextEditingController controller, String label, IconData icon, bool isPassword, Color fillColor, bool glass) {
+  Widget _buildInputField(
+      TextEditingController controller,
+      String label,
+      IconData icon,
+      bool isPassword,
+      Color fillColor,
+      bool glass,
+      ) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(30),
       child: glass
@@ -133,7 +152,8 @@ class _LoginScreenState extends State<LoginScreen> {
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             ),
-            validator: (value) => value == null || value.isEmpty ? '$label is required' : null,
+            validator: (value) =>
+            value == null || value.isEmpty ? '$label is required' : null,
           ),
         ),
       )
@@ -148,7 +168,8 @@ class _LoginScreenState extends State<LoginScreen> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
           contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         ),
-        validator: (value) => value == null || value.isEmpty ? '$label is required' : null,
+        validator: (value) =>
+        value == null || value.isEmpty ? '$label is required' : null,
       ),
     );
   }

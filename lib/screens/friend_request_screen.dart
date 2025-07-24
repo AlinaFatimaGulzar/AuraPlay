@@ -39,10 +39,10 @@ class FriendRequestsScreen extends StatelessWidget {
               return FutureBuilder<DocumentSnapshot>(
                 future: FirebaseFirestore.instance.collection('users').doc(fromUid).get(),
                 builder: (context, userSnapshot) {
-                  if (!userSnapshot.hasData) return const SizedBox();
+                  if (!userSnapshot.hasData || !userSnapshot.data!.exists) return const SizedBox();
 
-                  final userData = userSnapshot.data!;
-                  final name = userData['name'];
+                  final userData = userSnapshot.data!.data() as Map<String, dynamic>;
+                  final name = userData['name'] ?? 'Unknown';
 
                   return Card(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -97,7 +97,7 @@ class FriendRequestsScreen extends StatelessWidget {
     });
 
     batch.update(requestRef, {
-      'status': 'accepted',
+       'status': 'accepted',
     });
 
     await batch.commit();

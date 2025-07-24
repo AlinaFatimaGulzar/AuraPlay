@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../providers/theme_provider.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
+import '../utils/firebase_utils.dart'; // <-- ✅ Added import
 
 class SignupScreen extends StatefulWidget {
   @override
@@ -14,19 +15,30 @@ class SignupScreen extends StatefulWidget {
 class _SignupScreenState extends State<SignupScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final _formKey = GlobalKey<FormState>();
+  final TextEditingController _nameController = TextEditingController(); // ✅ Name controller
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FirebaseUtils.ensureInitialized();
+  }
 
   Future<void> _signup() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
     try {
-      await _auth.createUserWithEmailAndPassword(
+      UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
+
+      // ✅ Set displayName after signup
+      await userCredential.user!.updateDisplayName(_nameController.text.trim());
+      await userCredential.user!.reload(); // Refresh user
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => HomeScreen()));
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -83,6 +95,8 @@ class _SignupScreenState extends State<SignupScreen> {
                 children: [
                   Text("Sign Up", style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: titleColor)),
                   const SizedBox(height: 30),
+                  _buildInputField(_nameController, "Name", Icons.person, false, inputColor, useGlass), // ✅ Name field
+                  const SizedBox(height: 20),
                   _buildInputField(_emailController, "Email", Icons.email, false, inputColor, useGlass),
                   const SizedBox(height: 20),
                   _buildInputField(_passwordController, "Password", Icons.lock, true, inputColor, useGlass),
@@ -155,7 +169,8 @@ class _SignupScreenState extends State<SignupScreen> {
           prefixIcon: Icon(icon),
           filled: true,
           fillColor: fillColor,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
           contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         ),
         validator: (value) =>

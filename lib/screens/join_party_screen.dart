@@ -1,135 +1,133 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'party_lobby_screen.dart';
+import 'package:flutter/material.dart';
+import 'video_player_screen.dart';
 
 class JoinPartyScreen extends StatefulWidget {
-  const JoinPartyScreen({Key? key}) : super(key: key);
-
   @override
-  State<JoinPartyScreen> createState() => _JoinPartyScreenState();
+  _JoinPartyScreenState createState() => _JoinPartyScreenState();
 }
 
 class _JoinPartyScreenState extends State<JoinPartyScreen> {
-  final TextEditingController _partyCodeController = TextEditingController();
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-
+  final TextEditingController _partyIdController = TextEditingController();
   bool _isLoading = false;
-  String? _errorMessage;
+  String? _error;
 
   Future<void> _joinParty() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    final partyId = _partyIdController.text.trim();
+    final user = FirebaseAuth.instance.currentUser;
 
-    final partyCode = _partyCodeController.text.trim();
-
-    if (partyCode.isEmpty) {
-      setState(() {
-        _errorMessage = '⚠️ Please enter a party code.';
-        _isLoading = false;
-      });
+    if (partyId.isEmpty) {
+      setState(() => _error = "Party ID can't be empty");
       return;
     }
 
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
     try {
-      final partyDoc = _firestore.collection('parties').doc(partyCode);
-      final snapshot = await partyDoc.get();
-
-      if (!snapshot.exists) {
+      final doc = await FirebaseFirestore.instance.collection('parties').doc(partyId).get();
+      if (!doc.exists) {
         setState(() {
-          _errorMessage = '❌ Party with this code does not exist.';
           _isLoading = false;
+          _error = "Party ID does not exist.";
         });
         return;
       }
 
-      final userId = _auth.currentUser?.uid;
-      if (userId == null) {
-        setState(() {
-          _errorMessage = '❌ You must be logged in to join a party.';
-          _isLoading = false;
+      final members = List<String>.from(doc['members'] ?? []);
+      if (!members.contains(user!.uid)) {
+        members.add(user.uid);
+        await FirebaseFirestore.instance.collection('parties').doc(partyId).update({
+          'members': members,
         });
-        return;
-      }
-
-      // Add current user to members list if not already added
-      List<dynamic> members = snapshot['members'] ?? [];
-      if (!members.contains(userId)) {
-        members.add(userId);
-        await partyDoc.update({'members': members});
       }
 
       setState(() => _isLoading = false);
 
-      // Navigate to PartyLobbyScreen
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => PartyLobbyScreen(
-            partyId: partyCode,
-            joinMode: true,
-          ),
+          builder: (context) => VideoPlayerScreen(partyId: partyId),
         ),
       );
     } catch (e) {
       setState(() {
-        _errorMessage = '❌ Failed to join party: ${e.toString()}';
         _isLoading = false;
+        _error = "Something went wrong. Please try again.";
       });
     }
   }
 
   @override
   void dispose() {
-    _partyCodeController.dispose();
+    _partyIdController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Color(0xFFF7F3FF),
       appBar: AppBar(
-        title: const Text('Join Watch Party'),
-        backgroundColor: Colors.deepPurple,
+        title: Text('Join Party'),
+        backgroundColor: Color(0xFF6C63FF),
+        elevation: 5,
       ),
       body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
+        padding: const EdgeInsets.all(20.0),
+        child: _isLoading
+            ? Center(child: CircularProgressIndicator())
+            : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 30),
-            TextField(
-              controller: _partyCodeController,
-              decoration: InputDecoration(
-                labelText: 'Enter Party Code',
-                labelStyle: const TextStyle(color: Colors.black87),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                prefixIcon: const Icon(Icons.vpn_key),
+            SizedBox(height: 20),
+            Container(
+              padding: EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.grey.withOpacity(0.3),
+                    blurRadius: 10,
+                    offset: Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _partyIdController,
+                    decoration: InputDecoration(
+                      labelText: 'Enter Party ID',
+                      prefixIcon: Icon(Icons.vpn_key),
+                    ),
+                  ),
+                  SizedBox(height: 10),
+                  if (_error != null)
+                    Text(
+                      _error!,
+                      style: TextStyle(color: Colors.red, fontSize: 14),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(height: 20),
-            if (_errorMessage != null)
-              Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-              ),
-            const SizedBox(height: 20),
-            _isLoading
-                ? const CircularProgressIndicator()
-                : ElevatedButton.icon(
+            SizedBox(height: 30),
+            ElevatedButton.icon(
               onPressed: _joinParty,
-              icon: const Icon(Icons.group),
-              label: const Text('Join Party'),
+              icon: Icon(Icons.group_add_rounded),
+              label: Text('Join Party'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepPurpleAccent,
-                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 16),
+                backgroundColor: Color(0xFF6C63FF),
+                padding: EdgeInsets.symmetric(vertical: 15),
+                textStyle: TextStyle(fontSize: 16),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
+                  borderRadius: BorderRadius.circular(15),
                 ),
+                elevation: 5,
               ),
             ),
           ],

@@ -27,8 +27,8 @@ class FriendListScreen extends StatelessWidget {
             return const Center(child: Text('User not found.'));
           }
 
-          final userDoc = snapshot.data!;
-          final List<dynamic> friends = userDoc['friends'] ?? [];
+          final data = snapshot.data!.data() as Map<String, dynamic>;
+          final List<dynamic> friends = data['friends'] ?? [];
 
           if (friends.isEmpty) {
             return const Center(child: Text('You have no friends yet.'));
@@ -42,17 +42,11 @@ class FriendListScreen extends StatelessWidget {
               return FutureBuilder<DocumentSnapshot>(
                 future: FirebaseFirestore.instance.collection('users').doc(friendUid).get(),
                 builder: (context, friendSnap) {
-                  if (friendSnap.connectionState == ConnectionState.waiting) {
-                    return const ListTile(
-                      title: Text("Loading friend..."),
-                    );
-                  }
-
                   if (!friendSnap.hasData || !friendSnap.data!.exists) {
-                    return const SizedBox(); // skip invalid user
+                    return const SizedBox();
                   }
 
-                  final friendData = friendSnap.data!;
+                  final friendData = friendSnap.data!.data() as Map<String, dynamic>;
                   final friendName = friendData['name'] ?? 'No Name';
                   final friendEmail = friendData['email'] ?? '';
 
