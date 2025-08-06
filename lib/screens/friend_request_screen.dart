@@ -12,6 +12,7 @@ class FriendRequestsScreen extends StatelessWidget {
         title: const Text("Friend Requests"),
         backgroundColor: Colors.deepPurple,
         centerTitle: true,
+        elevation: 0,
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
@@ -25,11 +26,16 @@ class FriendRequestsScreen extends StatelessWidget {
           final requests = snapshot.data!.docs;
 
           if (requests.isEmpty) {
-            return const Center(child: Text("No pending requests"));
+            return const Center(
+              child: Text(
+                "No pending requests",
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            );
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             itemCount: requests.length,
             itemBuilder: (context, index) {
               final request = requests[index];
@@ -39,31 +45,60 @@ class FriendRequestsScreen extends StatelessWidget {
               return FutureBuilder<DocumentSnapshot>(
                 future: FirebaseFirestore.instance.collection('users').doc(fromUid).get(),
                 builder: (context, userSnapshot) {
-                  if (!userSnapshot.hasData || !userSnapshot.data!.exists) return const SizedBox();
+                  if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
+                    return const SizedBox.shrink();
+                  }
 
                   final userData = userSnapshot.data!.data() as Map<String, dynamic>;
                   final name = userData['name'] ?? 'Unknown';
+                  final email = userData['email'] ?? 'Someone';
 
-                  return Card(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    elevation: 4,
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: Colors.deepPurple,
-                        child: Icon(Icons.person, color: Colors.white),
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF7F00FF), Color(0xFFE100FF)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: const Text("Wants to connect with you"),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      leading: CircleAvatar(
+                        radius: 28,
+                        backgroundColor: Colors.white,
+                        child: const Icon(Icons.person, size: 28, color: Colors.deepPurple),
+                      ),
+                      title: Text(
+                        name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          fontSize: 16,
+                        ),
+                      ),
+                      subtitle: Text(
+                        "$email wants to connect with you",
+                        style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.check_circle, color: Colors.green),
+                            icon: const Icon(Icons.check_circle, color: Colors.green, size: 28),
                             onPressed: () => _acceptRequest(requestId, fromUid),
                           ),
+                          const SizedBox(width: 8),
                           IconButton(
-                            icon: const Icon(Icons.cancel, color: Colors.red),
+                            icon: const Icon(Icons.cancel, color: Colors.redAccent, size: 28),
                             onPressed: () => _rejectRequest(requestId, fromUid),
                           ),
                         ],
@@ -96,10 +131,7 @@ class FriendRequestsScreen extends StatelessWidget {
       'friendRequests': FieldValue.arrayRemove([requestId]),
     });
 
-    batch.update(requestRef, {
-       'status': 'accepted',
-    });
-
+    batch.update(requestRef, {'status': 'accepted'});
     await batch.commit();
   }
 
@@ -118,10 +150,7 @@ class FriendRequestsScreen extends StatelessWidget {
       'friendRequests': FieldValue.arrayRemove([requestId]),
     });
 
-    batch.update(requestRef, {
-      'status': 'rejected',
-    });
-
+    batch.update(requestRef, {'status': 'rejected'});
     await batch.commit();
   }
 }

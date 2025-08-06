@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'video_player_screen.dart'; // <-- ✅ Add your actual video player screen import
+import 'video_player_screen.dart';
 
 class AvailablePartiesScreen extends StatelessWidget {
   const AvailablePartiesScreen({Key? key}) : super(key: key);
@@ -18,21 +18,11 @@ class AvailablePartiesScreen extends StatelessWidget {
       return;
     }
 
-    final data = docSnapshot.data()!;
-    final videoUrl = data['videoUrl']; // 🔁 Make sure your party document includes `videoUrl`
-    final videoTitle = data['videoTitle'] ?? 'Untitled';
-    final currentPosition = data['currentPosition'] ?? 0;
-
-    // 👇 Navigate to video screen with party details
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => VideoPlayerScreen(
-          partyCode: partyCode,
-          videoUrl: videoUrl,
-          videoTitle: videoTitle,
-          isHost: false,
-          initialPosition: currentPosition,
+          partyId: partyCode,
         ),
       ),
     );
@@ -57,7 +47,10 @@ class AvailablePartiesScreen extends StatelessWidget {
           ),
         ),
         child: StreamBuilder<QuerySnapshot>(
-          stream: partiesRef.where('isActive', isEqualTo: true).snapshots(),
+          stream: partiesRef
+              .where('isActive', isEqualTo: true)
+              .where('started', isEqualTo: true) // ✅ Only show started parties
+              .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator(color: Colors.white));
@@ -65,7 +58,7 @@ class AvailablePartiesScreen extends StatelessWidget {
             if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
               return const Center(
                 child: Text(
-                  'No active watch parties available.',
+                  'No live watch parties available.',
                   style: TextStyle(color: Colors.white70),
                 ),
               );
@@ -79,11 +72,11 @@ class AvailablePartiesScreen extends StatelessWidget {
               itemBuilder: (context, index) {
                 final doc = parties[index];
                 final data = doc.data() as Map<String, dynamic>;
+
                 final partyCode = doc.id;
+                final partyName = data['partyName'] ?? data['videoTitle'] ?? 'Untitled Party'; // ✅ Party name
                 final hostId = data['hostId'] ?? 'Unknown';
                 final members = data['members'] as List<dynamic>? ?? [];
-                final videoTitle = data['videoTitle'] ?? 'Untitled';
-                final started = data['started'] == true;
 
                 return Card(
                   color: Colors.deepPurple.shade400.withOpacity(0.9),
@@ -95,7 +88,7 @@ class AvailablePartiesScreen extends StatelessWidget {
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
                     title: Text(
-                      videoTitle,
+                      partyName,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 18,
@@ -103,7 +96,7 @@ class AvailablePartiesScreen extends StatelessWidget {
                       ),
                     ),
                     subtitle: Text(
-                      'Host: $hostId\nViewers: ${members.length}${started ? ' (Live)' : ''}',
+                      'Host: $hostId\nViewers: ${members.length} (Live)',
                       style: const TextStyle(color: Colors.white70),
                     ),
                     trailing: ElevatedButton(

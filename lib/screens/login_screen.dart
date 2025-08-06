@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../providers/theme_provider.dart';
 import 'home_screen.dart';
@@ -19,11 +20,30 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
 
-  Future<void> initializeFirebase(BuildContext context) async {
+  /// ✅ Initialize Firebase if not already initialized
+  Future<void> initializeFirebase() async {
     try {
       await Firebase.initializeApp();
     } catch (e) {
-      debugPrint("Firebase initialization error: $e");
+      debugPrint("Firebase already initialized or error: $e");
+    }
+  }
+
+  /// ✅ Save user to Firestore with proper name
+  Future<void> saveUserToFirestore(User user) async {
+    final docRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final snapshot = await docRef.get();
+
+    if (!snapshot.exists) {
+      String email = user.email ?? '';
+      String name = user.displayName ?? email.split('@').first;
+
+      await docRef.set({
+        'uid': user.uid,
+        'email': email,
+        'name': name,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
     }
   }
 
@@ -31,18 +51,41 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
+
     try {
-      await initializeFirebase(context);
-      await _auth.signInWithEmailAndPassword(
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
-      );
+      await initializeFirebase();
+
+      final email = _emailController.text.trim();
+      final password = _passwordController.text.trim();
+
+      final emailRegex = RegExp(r"^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$");
+      if (!emailRegex.hasMatch(email)) {
+        throw FirebaseAuthException(code: "invalid-email", message: "Enter a valid email address.");
+      }
+
+      UserCredential result = await _auth.signInWithEmailAndPassword(email: email, password: password);
+
+      /// ✅ Save to Firestore if not already saved
+      await saveUserToFirestore(result.user!);
+
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => HomeScreen()));
+    } on FirebaseAuthException catch (e) {
+      String error = "Login failed";
+      if (e.code == 'invalid-email') {
+        error = "Enter a valid email address.";
+      } else if (e.code == 'user-not-found') {
+        error = "No account found with this email.";
+      } else if (e.code == 'wrong-password') {
+        error = "Incorrect password.";
+      } else {
+        error = e.message ?? "An error occurred.";
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Login failed: ${e.toString()}")),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Login failed: ${e.toString()}")));
     }
+
     setState(() => _isLoading = false);
   }
 
@@ -84,13 +127,22 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: Container(
         decoration: background,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Center(
           child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Form(
               key: _formKey,
               child: Column(
                 children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset(
+                      'assets/login.png',
+                      height: 300,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(height: 30),
                   Text("Login", style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: titleColor)),
                   const SizedBox(height: 30),
                   _buildInputField(_emailController, "Email", Icons.email, false, inputColor, useGlass),
@@ -152,8 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             ),
-            validator: (value) =>
-            value == null || value.isEmpty ? '$label is required' : null,
+            validator: (value) => value == null || value.isEmpty ? '$label is required' : null,
           ),
         ),
       )
@@ -168,8 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
           contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         ),
-        validator: (value) =>
-        value == null || value.isEmpty ? '$label is required' : null,
+        validator: (value) => value == null || value.isEmpty ? '$label is required' : null,
       ),
     );
   }

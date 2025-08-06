@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import 'package:flutter/services.dart';
+import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'models/media_item.dart';
 
@@ -13,7 +14,7 @@ class WatchNowScreen extends StatefulWidget {
 }
 
 class _WatchNowScreenState extends State<WatchNowScreen> {
-  late YoutubePlayerController _controller;
+  YoutubePlayerController? _controller;
   String? _videoId;
   bool isLiked = false;
   bool isDisliked = false;
@@ -21,23 +22,29 @@ class _WatchNowScreenState extends State<WatchNowScreen> {
   @override
   void initState() {
     super.initState();
-    _videoId = YoutubePlayerController.convertUrlToId(widget.mediaItem.videoUrl);
+    _videoId = YoutubePlayer.convertUrlToId(widget.mediaItem.videoUrl);
     if (_videoId != null && _videoId!.isNotEmpty) {
-      _controller = YoutubePlayerController.fromVideoId(
-        videoId: _videoId!,
-        params: const YoutubePlayerParams(
-          showFullscreenButton: true,
-          showControls: true,
+      _controller = YoutubePlayerController(
+        initialVideoId: _videoId!,
+        flags: const YoutubePlayerFlags(
+          autoPlay: false,
+          mute: false,
+          enableCaption: true,
+          useHybridComposition: true,
         ),
       );
     }
+
+    // Restore status bar on screen open
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
   @override
   void dispose() {
-    if (_videoId != null) {
-      _controller.close();
-    }
+    _controller?.dispose();
+
+    // Restore system UI visibility
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
@@ -48,20 +55,39 @@ class _WatchNowScreenState extends State<WatchNowScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return YoutubePlayerScaffold(
-      controller: _controller,
-      builder: (context, player) {
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Watch Now'),
-            backgroundColor: theme.colorScheme.surface,
-          ),
-          body: Column(
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        extendBodyBehindAppBar: false,
+        appBar: AppBar(
+          title: const Text('Now Playing'),
+          backgroundColor: theme.colorScheme.surface,
+          elevation: 0,
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
             children: [
-              if (_videoId != null && _videoId!.isNotEmpty)
-                AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: player,
+              if (_controller != null)
+                YoutubePlayerBuilder(
+                  player: YoutubePlayer(
+                    controller: _controller!,
+                    showVideoProgressIndicator: true,
+                    progressIndicatorColor: Colors.redAccent,
+                    onReady: () {
+                      // Fullscreen toggle safe
+                      _controller!.addListener(() {
+                        final isFullScreen = _controller!.value.isFullScreen;
+                        if (isFullScreen) {
+                          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+                        } else {
+                          SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+                        }
+                      });
+                    },
+                  ),
+                  builder: (context, player) => player,
                 )
               else
                 Container(
@@ -78,10 +104,10 @@ class _WatchNowScreenState extends State<WatchNowScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    _buildIconButton(
-                      activeIcon: Icons.thumb_up_alt,
-                      inactiveIcon: Icons.thumb_up_off_alt,
+                    _buildHeartButton(
                       isActive: isLiked,
+                      color: Colors.pinkAccent,
+                      icon: Icons.favorite,
                       onTap: () {
                         setState(() {
                           isLiked = !isLiked;
@@ -90,10 +116,10 @@ class _WatchNowScreenState extends State<WatchNowScreen> {
                       },
                       label: 'Like',
                     ),
-                    _buildIconButton(
-                      activeIcon: Icons.thumb_down_alt,
-                      inactiveIcon: Icons.thumb_down_off_alt,
+                    _buildHeartButton(
                       isActive: isDisliked,
+                      color: Colors.blueAccent,
+                      icon: Icons.heart_broken,
                       onTap: () {
                         setState(() {
                           isDisliked = !isDisliked;
@@ -114,32 +140,104 @@ class _WatchNowScreenState extends State<WatchNowScreen> {
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.mediaItem.title,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onBackground,
-                        ),
+                  physics: const BouncingScrollPhysics(),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceVariant,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(24),
+                        topRight: Radius.circular(24),
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        widget.mediaItem.description,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onBackground.withOpacity(0.75),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.mediaItem.title,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.onBackground,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        Text(
+                          widget.mediaItem.description,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.onBackground.withOpacity(0.75),
+                          ),
+                        ),
+                        const SizedBox(height: 40),
+                        Center(
+                          child: Text(
+                            "Thanks for watching on AuraPlay",
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: theme.primaryColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ],
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeartButton({
+    required bool isActive,
+    required Color color,
+    required IconData icon,
+    required VoidCallback onTap,
+    required String label,
+  }) {
+    return Column(
+      children: [
+        GestureDetector(
+          onTap: onTap,
+          child: AnimatedScale(
+            scale: isActive ? 1.3 : 1.0,
+            duration: const Duration(milliseconds: 300),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isActive ? color.withOpacity(0.15) : Colors.transparent,
+                boxShadow: isActive
+                    ? [
+                  BoxShadow(
+                    color: color.withOpacity(0.3),
+                    blurRadius: 6,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+                    : [],
+              ),
+              child: Icon(
+                icon,
+                color: isActive ? color : Colors.grey[600],
+                size: 28,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: isActive ? color : Colors.grey[600],
+            fontWeight: FontWeight.w500,
+            fontSize: 12,
+          ),
+        )
+      ],
     );
   }
 
@@ -173,14 +271,10 @@ class _WatchNowScreenState extends State<WatchNowScreen> {
                 ]
                     : [],
               ),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: Icon(
-                  isActive ? activeIcon : inactiveIcon,
-                  key: ValueKey<bool>(isActive),
-                  color: isActive ? Colors.redAccent : Colors.grey[600],
-                  size: 28,
-                ),
+              child: Icon(
+                isActive ? activeIcon : inactiveIcon,
+                color: isActive ? Colors.redAccent : Colors.grey[600],
+                size: 28,
               ),
             ),
           ),

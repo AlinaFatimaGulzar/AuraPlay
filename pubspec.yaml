@@ -39,35 +39,29 @@ dependencies:
   firebase_messaging: ^14.7.9
   flutter_local_notifications: ^16.3.3
   flutter_launcher_icons: ^0.13.1
+ # record: ^5.0.0
+  firebase_storage: ^11.5.1
+  intl: ^0.18.1
+  audioplayers: ^5.2.1
+  flutter_sound: ^9.2.13
+
 
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.1
-  flutter_launcher_icons: ^0.13.1  # ✅ Added for app icon generation
+  flutter_launcher_icons: ^0.13.1
 
 flutter_icons:
   android: true
-  ios: false                      # set to true if you want iOS icons too
-  image_path: "assets/icon/icon.png"  # your icon path
+  ios: false
+  image_path: "assets/icon/icon.png"
 
 flutter:
   uses-material-design: true
   assets:
     - assets/
-    - assets/background.png
-    - assets/google.jpg
-    - assets/Netflix.png
-    - assets/disney.png
-    - assets/primevideo.jpg
-    - assets/movies_0.jpg
-    - assets/profile.jpg
-    - assets/movies_1.jpg
-    - assets/movies_2.jpg
-    - assets/continue_0.jpg
-    - assets/continue_1.jpg
-    - assets/recommend_0.jpg
-    - assets/recommend_1.jpg
-    - assets/recommend_2.jpg
-    - assets/finding_dory.jpg
+    - assets/logo.png
+    - assets/signup.jpg
+    - assets/login.png

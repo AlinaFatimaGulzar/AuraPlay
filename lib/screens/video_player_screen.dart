@@ -1,10 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:flutter/services.dart';
 import 'package:auraplay/widgets/emoji_picker_widget.dart';
-import 'package:auraplay/widgets/chat_message_bubble.dart';
 
 class VideoPlayerScreen extends StatefulWidget {
   final String partyId;
@@ -16,7 +16,7 @@ class VideoPlayerScreen extends StatefulWidget {
 }
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
-  YoutubePlayerController? _youtubeController;
+  late YoutubePlayerController _youtubeController;
   bool _isLoading = true;
   String? _error;
 
@@ -27,21 +27,25 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   String? _replyTo;
   String? currentUserId;
   String? currentUserName;
+  int viewerCount = 0;
+  late StreamSubscription viewerSub;
+
+  bool _isFullScreen = false;
 
   @override
   void initState() {
     super.initState();
     loadUserDetails();
     loadVideo();
+    joinParty();
   }
 
   Future<void> loadUserDetails() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       currentUserId = user.uid;
-      setState(() {
-        currentUserName = user.displayName ?? "User";
-      });
+      currentUserName = user.displayName ?? "User";
+      setState(() {});
     }
   }
 
@@ -57,9 +61,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         return;
       }
 
-      final partyData = partySnapshot.data() as Map<String, dynamic>;
-      final videoId = partyData['videoId'];
-
+      final videoId = partySnapshot['videoId'];
       final videoSnapshot = await FirebaseFirestore.instance
           .collection('Videos')
           .doc(videoId)
@@ -70,50 +72,78 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         return;
       }
 
-      final videoData = videoSnapshot.data() as Map<String, dynamic>;
-      final videoUrl = videoData['videoUrl'];
-
+      final videoUrl = videoSnapshot['videoUrl'];
       final ytId = YoutubePlayer.convertUrlToId(videoUrl);
       if (ytId == null) {
-        setState(() => _error = "Unable to extract YouTube video ID");
+        setState(() => _error = "Invalid YouTube video URL");
         return;
       }
 
       _youtubeController = YoutubePlayerController(
         initialVideoId: ytId,
         flags: const YoutubePlayerFlags(autoPlay: true, mute: false),
-      );
+      )..addListener(() {
+        if (_youtubeController.value.isFullScreen != _isFullScreen) {
+          setState(() {
+            _isFullScreen = _youtubeController.value.isFullScreen;
+            if (_isFullScreen) {
+              SystemChrome.setPreferredOrientations([
+                DeviceOrientation.landscapeLeft,
+                DeviceOrientation.landscapeRight,
+              ]);
+            } else {
+              SystemChrome.setPreferredOrientations([
+                DeviceOrientation.portraitUp,
+              ]);
+            }
+          });
+        }
+      });
+
+      listenToViewerCount();
 
       setState(() => _isLoading = false);
     } catch (e) {
-      setState(() => _error = "Error: $e");
+      setState(() => _error = "Error loading video: $e");
     }
   }
 
-  void sendMessage(String text) async {
-    if (text.trim().isEmpty) return;
-    await FirebaseFirestore.instance
+  void listenToViewerCount() {
+    viewerSub = FirebaseFirestore.instance
         .collection('parties')
         .doc(widget.partyId)
-        .collection('messages')
-        .add({
-      'text': text.trim(),
-      'timestamp': FieldValue.serverTimestamp(),
-      'senderId': currentUserId,
-      'senderName': currentUserName ?? 'User',
-      if (_replyTo != null) 'replyTo': _replyTo,
+        .snapshots()
+        .listen((doc) {
+      final members = doc['members'] as List<dynamic>? ?? [];
+      setState(() {
+        viewerCount = members.length;
+      });
     });
-    _messageController.clear();
-    _replyTo = null;
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+  }
+
+  Future<void> joinParty() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final docRef = FirebaseFirestore.instance
+          .collection('parties')
+          .doc(widget.partyId);
+
+      await docRef.update({
+        'members': FieldValue.arrayUnion([user.uid]),
+      });
+    }
+  }
+
+  Future<void> leaveParty() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      await FirebaseFirestore.instance
+          .collection('parties')
+          .doc(widget.partyId)
+          .update({
+        'members': FieldValue.arrayRemove([user.uid]),
+      });
+    }
   }
 
   Future<bool> _onWillPop() async {
@@ -129,19 +159,51 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           ),
           ElevatedButton(
             child: const Text('Leave'),
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () {
+              leaveParty();
+              Navigator.of(context).pop(true);
+            },
           ),
         ],
       ),
-    ) ?? false;
+    ) ??
+        false;
   }
 
   @override
   void dispose() {
-    _youtubeController?.dispose();
+    viewerSub.cancel();
+    _youtubeController.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void sendMessage(String text) async {
+    if (text.trim().isEmpty || currentUserId == null) return;
+
+    await FirebaseFirestore.instance
+        .collection('parties')
+        .doc(widget.partyId)
+        .collection('messages')
+        .add({
+      'text': text.trim(),
+      'timestamp': FieldValue.serverTimestamp(),
+      'senderId': currentUserId,
+      'senderName': currentUserName ?? 'User',
+      if (_replyTo != null) 'replyTo': _replyTo,
+    });
+
+    _messageController.clear();
+    setState(() {
+      _replyTo = null;
+    });
+
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
   }
 
   @override
@@ -157,14 +219,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               ? Center(child: Text(_error!))
               : Column(
             children: [
+              // AppBar
               Container(
                 decoration: const BoxDecoration(
                   color: Color(0xFF6C63FF),
                   borderRadius:
                   BorderRadius.vertical(bottom: Radius.circular(20)),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
@@ -173,7 +238,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                         if (confirm) Navigator.pop(context);
                       },
                     ),
-                    const SizedBox(width: 10),
                     const Text(
                       'Watch Party Video',
                       style: TextStyle(
@@ -182,16 +246,37 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                         fontSize: 18,
                       ),
                     ),
+                    Row(
+                      children: [
+                        const Icon(Icons.group, color: Colors.white, size: 18),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$viewerCount',
+                          style: const TextStyle(
+                              color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                child: YoutubePlayer(
-                  controller: _youtubeController!,
-                  showVideoProgressIndicator: true,
+
+              // Video Player
+              Padding(
+                padding: const EdgeInsets.all(10.0),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: YoutubePlayer(
+                    controller: _youtubeController,
+                    showVideoProgressIndicator: true,
+                    onEnded: (_) {
+                      _youtubeController.seekTo(Duration.zero);
+                    },
+                  ),
                 ),
               ),
+
+              // Chat
               Expanded(
                 child: StreamBuilder<QuerySnapshot>(
                   stream: FirebaseFirestore.instance
@@ -204,25 +289,29 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
                     }
+
                     final messages = snapshot.data!.docs;
+
                     return ListView.builder(
                       controller: _scrollController,
-                      reverse: true,
                       itemCount: messages.length,
                       itemBuilder: (context, index) {
-                        final msg = messages[messages.length - 1 - index];
+                        final msg = messages[index];
                         final data = msg.data() as Map<String, dynamic>;
                         final isMe = data['senderId'] == currentUserId;
 
                         return Container(
-                          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                          alignment:
-                          isMe ? Alignment.centerRight : Alignment.centerLeft,
+                          margin: const EdgeInsets.symmetric(
+                              vertical: 4, horizontal: 8),
+                          alignment: isMe
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
                           child: Container(
                             padding: const EdgeInsets.all(12),
-                            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
                             decoration: BoxDecoration(
-                              color: isMe ? const Color(0xFF6C63FF) : Colors.grey.shade300,
+                              color: isMe
+                                  ? const Color(0xFF6C63FF)
+                                  : Colors.grey.shade300,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Column(
@@ -232,7 +321,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                   data['senderName'] ?? 'User',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    color: isMe ? Colors.white70 : Colors.black54,
+                                    color: isMe
+                                        ? Colors.white70
+                                        : Colors.black54,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -240,7 +331,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                 Text(
                                   data['text'] ?? '',
                                   style: TextStyle(
-                                    color: isMe ? Colors.white : Colors.black87,
+                                    color: isMe
+                                        ? Colors.white
+                                        : Colors.black87,
                                     fontSize: 16,
                                   ),
                                 ),
@@ -252,10 +345,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                       style: TextStyle(
                                         fontStyle: FontStyle.italic,
                                         fontSize: 12,
-                                        color: isMe ? Colors.white60 : Colors.grey.shade700,
+                                        color: isMe
+                                            ? Colors.white60
+                                            : Colors.grey.shade700,
                                       ),
                                     ),
-                                  )
+                                  ),
                               ],
                             ),
                           ),
@@ -265,6 +360,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   },
                 ),
               ),
+
               if (_replyTo != null)
                 Container(
                   color: Colors.grey.shade200,
@@ -279,6 +375,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     ],
                   ),
                 ),
+
+              // Chat Input
               Row(
                 children: [
                   Expanded(
@@ -296,15 +394,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.send, color: Color(0xFF6C63FF)),
-                    onPressed: () => sendMessage(_messageController.text),
+                    icon: const Icon(Icons.send,
+                        color: Color(0xFF6C63FF)),
+                    onPressed: () =>
+                        sendMessage(_messageController.text),
                   ),
                 ],
               ),
+
               if (_isEmojiVisible)
                 EmojiPickerWidget(
                   onEmojiSelected: (emoji) {
-                    _messageController.text += emoji;
+                    setState(() {
+                      _messageController.text += emoji;
+                    });
                   },
                 ),
             ],

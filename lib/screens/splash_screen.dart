@@ -26,7 +26,6 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _fadeIn = Tween<double>(begin: 0.0, end: 1.0).animate(_controller);
-
     _controller.forward();
 
     Timer(const Duration(seconds: 3), () {
@@ -57,15 +56,28 @@ class _SplashScreenState extends State<SplashScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.play_circle_fill_rounded,
-                  size: 100, color: theme.primaryColor),
+              // 👇 Your app thumbnail from assets
+              Image.asset(
+                'assets/logo.png', // <- change path if needed
+                width: 120,
+                height: 120,
+              ),
               const SizedBox(height: 20),
               Text(
-                "Aura Play",
+                "AuraPlay",
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                   color: theme.primaryColor,
+                ),
+              ),
+              SizedBox(height: 8),
+              Text(
+                "Made for moments that matter",
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.normal,
+                  color: theme.primaryColor.withOpacity(0.7),
                 ),
               ),
             ],

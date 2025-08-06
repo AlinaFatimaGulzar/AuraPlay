@@ -12,7 +12,7 @@ class OfflineVideoPlayer extends StatefulWidget {
 }
 
 class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
-  late VideoPlayerController _controller;
+  VideoPlayerController? _controller; // ✅ Nullable and safe
   bool _isPlaying = false;
   bool _fileExists = true;
   bool _isFullScreen = false;
@@ -28,24 +28,33 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
     final file = File(widget.filePath);
 
     if (await file.exists()) {
-      _controller = VideoPlayerController.file(file);
+      try {
+        final controller = VideoPlayerController.file(file);
+        await controller.initialize();
 
-      await _controller.initialize();
+        final duration = controller.value.duration;
+        if (duration.inSeconds > 10) {
+          controller.seekTo(const Duration(seconds: 1));
+        }
 
-      // Resume from last position if available
-      final duration = _controller.value.duration;
-      if (duration.inSeconds > 10) {
-        _controller.seekTo(const Duration(seconds: 1));
+        controller.setLooping(false);
+        controller.setPlaybackSpeed(_playbackSpeed);
+        controller.play();
+
+        if (!mounted) return;
+
+        setState(() {
+          _controller = controller;
+          _isPlaying = true;
+        });
+      } catch (e) {
+        print("❌ Video initialization failed: $e");
+        setState(() {
+          _fileExists = false;
+        });
       }
-
-      _controller.setLooping(false);
-      _controller.setPlaybackSpeed(_playbackSpeed);
-      _controller.play();
-
-      setState(() {
-        _isPlaying = true;
-      });
     } else {
+      print("❌ Video file does not exist: ${widget.filePath}");
       setState(() {
         _fileExists = false;
       });
@@ -54,7 +63,7 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
 
   @override
   void dispose() {
-    if (_fileExists) _controller.dispose();
+    _controller?.dispose(); // ✅ Safe dispose
     super.dispose();
   }
 
@@ -63,26 +72,34 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
   }
 
   void _changeSpeed() {
-    setState(() {
-      if (_playbackSpeed == 1.0) {
-        _playbackSpeed = 1.5;
-      } else if (_playbackSpeed == 1.5) {
-        _playbackSpeed = 2.0;
-      } else {
-        _playbackSpeed = 1.0;
-      }
-      _controller.setPlaybackSpeed(_playbackSpeed);
-    });
+    if (_controller != null) {
+      setState(() {
+        if (_playbackSpeed == 1.0) {
+          _playbackSpeed = 1.5;
+        } else if (_playbackSpeed == 1.5) {
+          _playbackSpeed = 2.0;
+        } else {
+          _playbackSpeed = 1.0;
+        }
+        _controller!.setPlaybackSpeed(_playbackSpeed);
+      });
+    }
   }
 
   void _skipForward() {
-    final newPosition = _controller.value.position + const Duration(seconds: 10);
-    _controller.seekTo(newPosition);
+    if (_controller != null) {
+      final newPosition =
+          _controller!.value.position + const Duration(seconds: 10);
+      _controller!.seekTo(newPosition);
+    }
   }
 
   void _skipBackward() {
-    final newPosition = _controller.value.position - const Duration(seconds: 10);
-    _controller.seekTo(newPosition >= Duration.zero ? newPosition : Duration.zero);
+    if (_controller != null) {
+      final newPosition =
+          _controller!.value.position - const Duration(seconds: 10);
+      _controller!.seekTo(newPosition >= Duration.zero ? newPosition : Duration.zero);
+    }
   }
 
   @override
@@ -101,19 +118,23 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: _fileExists
-          ? _controller.value.isInitialized
+      body: !_fileExists
+          ? const Center(
+        child: Text(
+          'Video file not found.',
+          style: TextStyle(color: Colors.white, fontSize: 18),
+        ),
+      )
+          : _controller != null && _controller!.value.isInitialized
           ? Stack(
         alignment: Alignment.bottomCenter,
         children: [
           Center(
             child: AspectRatio(
-              aspectRatio: _controller.value.aspectRatio,
-              child: VideoPlayer(_controller),
+              aspectRatio: _controller!.value.aspectRatio,
+              child: VideoPlayer(_controller!),
             ),
           ),
-
-          // Controls
           Positioned(
             bottom: 70,
             left: 0,
@@ -127,13 +148,11 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
               ],
             ),
           ),
-
-          // Progress & Controls
           Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               VideoProgressIndicator(
-                _controller,
+                _controller!,
                 allowScrubbing: true,
                 colors: VideoProgressColors(
                   playedColor: Colors.deepPurpleAccent,
@@ -147,11 +166,17 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildIconText(Icons.speed, "${_playbackSpeed}x", _changeSpeed),
                     _buildIconText(
-                        _isFullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                        _isFullScreen ? "Exit Fullscreen" : "Fullscreen",
-                        _toggleFullScreen),
+                        Icons.speed, "${_playbackSpeed}x", _changeSpeed),
+                    _buildIconText(
+                      _isFullScreen
+                          ? Icons.fullscreen_exit
+                          : Icons.fullscreen,
+                      _isFullScreen
+                          ? "Exit Fullscreen"
+                          : "Fullscreen",
+                      _toggleFullScreen,
+                    ),
                   ],
                 ),
               ),
@@ -159,13 +184,7 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
           ),
         ],
       )
-          : const Center(child: CircularProgressIndicator())
-          : const Center(
-        child: Text(
-          'Video file not found.',
-          style: TextStyle(color: Colors.white, fontSize: 18),
-        ),
-      ),
+          : const Center(child: CircularProgressIndicator()),
     );
   }
 
@@ -183,15 +202,17 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
   Widget _buildPlayPauseButton() {
     return GestureDetector(
       onTap: () {
-        setState(() {
-          if (_controller.value.isPlaying) {
-            _controller.pause();
-            _isPlaying = false;
-          } else {
-            _controller.play();
-            _isPlaying = true;
-          }
-        });
+        if (_controller != null && _controller!.value.isInitialized) {
+          setState(() {
+            if (_controller!.value.isPlaying) {
+              _controller!.pause();
+              _isPlaying = false;
+            } else {
+              _controller!.play();
+              _isPlaying = true;
+            }
+          });
+        }
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),

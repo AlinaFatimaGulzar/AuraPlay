@@ -1,7 +1,10 @@
-
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import 'package:auraplay/services/notification_service.dart'; // ✅ Don't forget to import this
 
 class ChatSection extends StatefulWidget {
   final String partyId;
@@ -15,6 +18,22 @@ class ChatSection extends StatefulWidget {
 class _ChatSectionState extends State<ChatSection> {
   final TextEditingController _messageController = TextEditingController();
   final user = FirebaseAuth.instance.currentUser;
+
+  Future<void> sendNotificationToOtherUsers(String message) async {
+    final currentUserId = user?.uid;
+    if (currentUserId == null) return;
+
+    final userSnapshot = await FirebaseFirestore.instance.collection('users').get();
+    for (var doc in userSnapshot.docs) {
+      if (doc.id != currentUserId && doc['fcmtoken'] != null) {
+        await NotificationService.sendPushNotification(
+          token: doc['fcmtoken'],
+          title: 'New Message',
+          body: message,
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +135,7 @@ class _ChatSectionState extends State<ChatSection> {
                   'timestamp': FieldValue.serverTimestamp(),
                 });
 
+                await sendNotificationToOtherUsers(message);
                 _messageController.clear();
               },
             )

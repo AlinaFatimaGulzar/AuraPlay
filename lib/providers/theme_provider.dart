@@ -4,8 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ThemeProvider extends ChangeNotifier {
   static const String themeKey = 'selected_theme';
 
-  late ThemeData _themeData;
-  String _selectedTheme = 'dark';
+  ThemeData _themeData = ThemeData.light();
+  String _selectedTheme = 'light';
 
   ThemeProvider() {
     loadTheme();
@@ -16,7 +16,7 @@ class ThemeProvider extends ChangeNotifier {
 
   Future<void> loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    _selectedTheme = prefs.getString(themeKey) ?? 'dark';
+    _selectedTheme = prefs.getString(themeKey) ?? 'light';
     _themeData = _getThemeFromName(_selectedTheme);
     notifyListeners();
   }
@@ -30,69 +30,101 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   static final Map<String, ThemeData> _appThemes = {
+    'light': ThemeData.light().copyWith(
+      textTheme: const TextTheme(
+        bodyMedium: TextStyle(color: Colors.black),
+      ),
+    ),
     'dark': ThemeData.dark().copyWith(
-      primaryColor: Colors.grey[900],
       scaffoldBackgroundColor: Colors.black,
       colorScheme: const ColorScheme.dark().copyWith(secondary: Colors.purpleAccent),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.white)),
     ),
-    'light': ThemeData.light(),
     'neon': ThemeData.dark().copyWith(
-      primaryColor: Colors.black,
       scaffoldBackgroundColor: Colors.black,
       colorScheme: const ColorScheme.dark().copyWith(secondary: Colors.cyanAccent),
-      appBarTheme: const AppBarTheme(color: Colors.black),
       textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.cyanAccent)),
     ),
     'glass': ThemeData.light().copyWith(
-      scaffoldBackgroundColor: Colors.white.withOpacity(0.1),
-      cardColor: Colors.white.withOpacity(0.05),
-      appBarTheme: AppBarTheme(color: Colors.black.withOpacity(0.3)),
-      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.black87)),
+      scaffoldBackgroundColor: Colors.white.withOpacity(0.2),
+      cardColor: Colors.white.withOpacity(0.3),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.black)),
     ),
     'gradient': ThemeData(
       primarySwatch: Colors.deepPurple,
       scaffoldBackgroundColor: Colors.deepPurple.shade100,
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.black)),
     ),
     'animated': ThemeData.dark().copyWith(
-      primaryColor: Colors.deepPurpleAccent,
       scaffoldBackgroundColor: Colors.black,
       colorScheme: const ColorScheme.dark().copyWith(secondary: Colors.pinkAccent),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.white)),
     ),
-    // ✅ New Fully Working Custom Themes
-    'oceanic': ThemeData(
-      brightness: Brightness.dark,
+    'oceanic': ThemeData.dark().copyWith(
       scaffoldBackgroundColor: const Color(0xFF0F2027),
-      primaryColor: const Color(0xFF2C5364),
       colorScheme: const ColorScheme.dark().copyWith(secondary: Color(0xFF00CED1)),
-      appBarTheme: const AppBarTheme(color: Color(0xFF203A43)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.white)),
     ),
-    'sunset': ThemeData(
-      brightness: Brightness.light,
+    'sunset': ThemeData.light().copyWith(
       scaffoldBackgroundColor: const Color(0xFFFFE0B2),
-      primaryColor: const Color(0xFFFF7043),
       colorScheme: const ColorScheme.light().copyWith(secondary: Color(0xFFFF8A65)),
-      appBarTheme: const AppBarTheme(color: Color(0xFFFFA726)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.black)),
     ),
-    'forest': ThemeData(
-      brightness: Brightness.light,
+    'forest': ThemeData.light().copyWith(
       scaffoldBackgroundColor: const Color(0xFFE8F5E9),
-      primaryColor: const Color(0xFF2E7D32),
       colorScheme: const ColorScheme.light().copyWith(secondary: Color(0xFF81C784)),
-      appBarTheme: const AppBarTheme(color: Color(0xFF388E3C)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.black)),
     ),
-    'cyberpunk': ThemeData(
-      brightness: Brightness.dark,
+    'cyberpunk': ThemeData.dark().copyWith(
       scaffoldBackgroundColor: const Color(0xFF1B1B2F),
-      primaryColor: const Color(0xFFFF2E63),
       colorScheme: const ColorScheme.dark().copyWith(secondary: Color(0xFF08D9D6)),
-      appBarTheme: const AppBarTheme(color: Color(0xFF252A34)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.white)),
     ),
-    'minimal': ThemeData(
-      brightness: Brightness.light,
+    'minimal': ThemeData.light().copyWith(
       scaffoldBackgroundColor: const Color(0xFFF4F4F4),
-      primaryColor: Colors.grey[800],
-      colorScheme: ColorScheme.light(primary: Colors.grey[800]!, secondary: Colors.grey[600]!),
-      appBarTheme: AppBarTheme(color: Colors.grey[100]),
+      colorScheme: const ColorScheme.light().copyWith(
+        primary: Colors.black,
+        secondary: Colors.grey,
+      ),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.black)),
+    ),
+    'blush': ThemeData.light().copyWith(
+      scaffoldBackgroundColor: const Color(0xFFFFF1F3),
+      colorScheme: const ColorScheme.light().copyWith(secondary: Color(0xFFFCD5CE)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.black)),
+    ),
+    'mocha': ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: const Color(0xFF3E2723),
+      colorScheme: const ColorScheme.dark().copyWith(secondary: Color(0xFFD7CCC8)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.white)),
+    ),
+    'pastel': ThemeData.light().copyWith(
+      scaffoldBackgroundColor: const Color(0xFFE0F7FA),
+      colorScheme: const ColorScheme.light().copyWith(secondary: Color(0xFFB2EBF2)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.black)),
+    ),
+
+    // NEW UNIQUE THEMES ✅
+    '3dShadow': ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: const Color(0xFF1C1C1E),
+      cardColor: const Color(0xFF2A2A2D),
+      colorScheme: const ColorScheme.dark().copyWith(secondary: Colors.tealAccent),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.white)),
+    ),
+    'auroraGlow': ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: const Color(0xFF0F0C29),
+      colorScheme: const ColorScheme.dark().copyWith(secondary: Color(0xFF00C9FF)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.white)),
+    ),
+    'glassNeon': ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: Colors.black.withOpacity(0.6),
+      cardColor: Colors.white.withOpacity(0.1),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Colors.cyanAccent)),
+    ),
+    'retroTerminal': ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: const Color(0xFF000000),
+      colorScheme: const ColorScheme.dark().copyWith(secondary: Color(0xFF00FF00)),
+      textTheme: const TextTheme(bodyMedium: TextStyle(color: Color(0xFF00FF00))),
     ),
   };
 

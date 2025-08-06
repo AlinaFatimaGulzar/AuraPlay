@@ -6,9 +6,10 @@ import 'package:provider/provider.dart';
 import 'package:auraplay/providers/theme_provider.dart';
 import 'package:auraplay/utils/video_downloader.dart' as downloader;
 import 'package:auraplay/screens/offline_video_player.dart';
-import 'package:auraplay/screens/offline_downloads_screen.dart'; // ✅ added
+import 'package:auraplay/screens/home_screen.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:dio/dio.dart';
 
 class DownloadsScreen extends StatefulWidget {
   @override
@@ -34,7 +35,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       _downloadedTitles = files
           .where((f) => f.path.endsWith(".mp4"))
           .map((f) =>
-          f.uri.pathSegments.last.replaceAll(".mp4", "").replaceAll('_', ''))
+          f.uri.pathSegments.last.replaceAll('.mp4', '').replaceAll('_', ''))
           .toSet();
     });
   }
@@ -77,37 +78,43 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         return;
       }
 
-      final downloadUrl = videoDoc.docs.first['downloadUrl'];
+      final docData = videoDoc.docs.first.data();
+      final downloadUrl = docData['videoUrl'];
+      final category = docData['category'];
 
       setState(() {
         _downloadProgress[title] = 0.0;
       });
 
-      final filePath = await downloader.downloadVideo(
-        downloadUrl,
-        title.replaceAll(' ', '_'),
-        onProgress: (progress) {
-          setState(() {
-            _downloadProgress[title] = progress;
-          });
-        },
-      );
+      String? filePath;
+
+      if (category == 'songs') {
+        filePath = await downloader.downloadVideo(
+          downloadUrl,
+          title.replaceAll(' ', '_'),
+          onProgress: (progress) {
+            setState(() {
+              _downloadProgress[title] = progress;
+            });
+          },
+        );
+      } else if (category == 'movies' || category == 'cartoons') {
+        filePath = await _downloadFromPixeldrain(downloadUrl, title);
+      }
+
+      setState(() {
+        _downloadProgress.remove(title);
+      });
+      _checkDownloadedFiles();
 
       if (filePath != null) {
-        setState(() {
-          _downloadProgress.remove(title);
-        });
-        _checkDownloadedFiles();
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => OfflineVideoPlayer(filePath: filePath),
+            builder: (_) => OfflineVideoPlayer(filePath: filePath!),
           ),
         );
       } else {
-        setState(() {
-          _downloadProgress.remove(title);
-        });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Download failed')),
         );
@@ -118,6 +125,34 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       });
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
+    }
+  }
+
+  Future<String?> _downloadFromPixeldrain(String pixelDrainUrl, String title) async {
+    try {
+      final dio = Dio();
+      final fileId = pixelDrainUrl.split("/").last;
+      final directUrl = "https://pixeldrain.com/api/file/$fileId/download";
+
+      final dir = await getApplicationDocumentsDirectory();
+      final savePath = "${dir.path}/${title.replaceAll(' ', '_')}.mp4";
+
+      await dio.download(
+        directUrl,
+        savePath,
+        onReceiveProgress: (received, total) {
+          if (total != -1) {
+            setState(() {
+              _downloadProgress[title] = received / total;
+            });
+          }
+        },
+      );
+
+      return savePath;
+    } catch (e) {
+      print("PixelDrain download failed: $e");
+      return null;
     }
   }
 
@@ -173,153 +208,139 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     }
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
       appBar: AppBar(
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back, color: textColor),
+          onPressed: () {
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (_) => HomeScreen()),
+                  (route) => false,
+            );
+          },
+        ),
         backgroundColor: currentTheme == 'glass'
             ? Colors.black.withOpacity(0.5)
-            : Colors.transparent,
+            : backgroundDecoration.color ?? Colors.transparent,
         elevation: 0,
-        title: const Text("Your Downloads", style: TextStyle(color: Colors.white)),
-        iconTheme: const IconThemeData(color: Colors.white),
+        title: Text(
+          'Your Downloads',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: textColor,
+          ),
+        ),
+        centerTitle: true,
       ),
-      body: SafeArea(
-        child: Container(
-          decoration: backgroundDecoration,
-          child: StreamBuilder<QuerySnapshot>(
-            stream: _firestore
-                .collection('Users')
-                .doc(user.uid)
-                .collection('Downloads')
-                .snapshots(),
-            builder: (context, snapshot) {
-              final downloads = snapshot.data?.docs ?? [];
+      body: Container(
+        decoration: backgroundDecoration,
+        child: StreamBuilder<QuerySnapshot>(
+          stream: _firestore
+              .collection('Users')
+              .doc(user.uid)
+              .collection('Downloads')
+              .snapshots(),
+          builder: (context, snapshot) {
+            final downloads = snapshot.data?.docs ?? [];
 
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  if (snapshot.connectionState == ConnectionState.waiting)
-                    const Center(child: CircularProgressIndicator()),
+            return ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: downloads.length,
+              itemBuilder: (context, index) {
+                final doc = downloads[index];
+                final data = doc.data() as Map<String, dynamic>;
+                final title = data['title'] ?? '';
+                Widget trailingWidget;
 
-                  ...downloads.map((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    final title = data['title'] ?? '';
-                    Widget trailingWidget;
-
-                    if (_downloadedTitles.contains(title)) {
-                      trailingWidget = IconButton(
-                        icon: const Icon(Icons.play_arrow, color: Colors.blue),
-                        onPressed: () async {
-                          final dir = await getApplicationDocumentsDirectory();
-                          final path = '${dir.path}/${title.replaceAll(' ', '_')}.mp4';
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => OfflineVideoPlayer(filePath: path),
-                            ),
-                          );
-                        },
-                      );
-                    } else if (_downloadProgress.containsKey(title)) {
-                      final progress = _downloadProgress[title] ?? 0;
-                      trailingWidget = SizedBox(
-                        width: 50,
-                        height: 50,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CircularProgressIndicator(value: progress),
-                            Center(
-                              child: Text("${(progress * 100).toInt()}%",
-                                  style: const TextStyle(fontSize: 12)),
-                            ),
-                          ],
-                        ),
-                      );
-                    } else {
-                      trailingWidget = IconButton(
-                        icon: const Icon(Icons.download_rounded,
-                            color: Colors.green),
-                        onPressed: () => _downloadAndPlayVideo(data),
-                      );
-                    }
-
-                    Widget card = Card(
-                      color: cardColor,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15)),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.network(
-                            data['thumbnailUrl'] ?? '',
-                            height: 60,
-                            width: 60,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        title: Text(title,
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold, color: textColor)),
-                        subtitle: Text(
-                          data['description'] ?? '',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                          TextStyle(color: textColor.withOpacity(0.8)),
-                        ),
-                        trailing: Wrap(
-                          spacing: 6,
-                          children: [
-                            trailingWidget,
-                            IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () => _removeFromDownloads(doc.id),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-
-                    return useGlassEffect
-                        ? ClipRRect(
-                      borderRadius: BorderRadius.circular(15),
-                      child: BackdropFilter(
-                        filter:
-                        ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                        child: card,
-                      ),
-                    )
-                        : card;
-                  }).toList(),
-
-                  const SizedBox(height: 20),
-
-                  ElevatedButton.icon(
-                    onPressed: () {
+                if (_downloadedTitles.contains(title)) {
+                  trailingWidget = IconButton(
+                    icon: const Icon(Icons.play_arrow, color: Colors.blue),
+                    onPressed: () async {
+                      final dir = await getApplicationDocumentsDirectory();
+                      final path = '${dir.path}/${title.replaceAll(' ', '_')}.mp4';
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) => OfflineDownloadsScreen()),
+                          builder: (_) => OfflineVideoPlayer(filePath: path),
+                        ),
                       );
                     },
-                    icon: const Icon(Icons.folder),
-                    label: const Text("View Offline Downloads"),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepPurple,
-                      foregroundColor: Colors.white,
-                      padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  );
+                } else if (_downloadProgress.containsKey(title)) {
+                  final progress = _downloadProgress[title] ?? 0;
+                  trailingWidget = SizedBox(
+                    width: 50,
+                    height: 50,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CircularProgressIndicator(value: progress),
+                        Center(
+                          child: Text("${(progress * 100).toInt()}%",
+                              style: const TextStyle(fontSize: 12)),
+                        ),
+                      ],
+                    ),
+                  );
+                } else {
+                  trailingWidget = IconButton(
+                    icon: const Icon(Icons.download_rounded,
+                        color: Colors.green),
+                    onPressed: () => _downloadAndPlayVideo(data),
+                  );
+                }
+
+                Widget card = Card(
+                  color: cardColor,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15)),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        data['thumbnailUrl'] ?? '',
+                        height: 60,
+                        width: 60,
+                        fit: BoxFit.cover,
                       ),
                     ),
+                    title: Text(title,
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, color: textColor)),
+                    subtitle: Text(
+                      data['description'] ?? '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: textColor.withOpacity(0.8)),
+                    ),
+                    trailing: Wrap(
+                      spacing: 6,
+                      children: [
+                        trailingWidget,
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => _removeFromDownloads(doc.id),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              );
-            },
-          ),
+                );
+
+                return useGlassEffect
+                    ? ClipRRect(
+                  borderRadius: BorderRadius.circular(15),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: card,
+                  ),
+                )
+                    : card;
+              },
+            );
+          },
         ),
       ),
     );
