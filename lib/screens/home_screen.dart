@@ -96,7 +96,6 @@ class _HomeScreenState extends State<HomeScreen> {
         elevation: 0,
         leading: GestureDetector(
           onTap: () {
-            // ✅ Direct Navigation to Profile (No bottom sheet)
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => ProfileScreen()),
@@ -278,7 +277,8 @@ class _HomeContentState extends State<HomeContent> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => SeeAllScreen(category: category, label: label),
+                    builder: (_) =>
+                        SeeAllScreen(category: category, label: label),
                   ),
                 );
               },
@@ -308,7 +308,7 @@ class _HomeContentState extends State<HomeContent> {
               height: 190,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
-                itemCount: documents.length > 6 ? 6 : documents.length, // limit items shown
+                itemCount: documents.length > 6 ? 6 : documents.length,
                 itemBuilder: (context, index) {
                   final doc = documents[index];
                   final data = doc.data() as Map<String, dynamic>;
