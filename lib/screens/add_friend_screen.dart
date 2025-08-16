@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:lib/sccreens/chat_hub_screen.dart'
 
 class AddFriendScreen extends StatelessWidget {
   final currentUser = FirebaseAuth.instance.currentUser;
