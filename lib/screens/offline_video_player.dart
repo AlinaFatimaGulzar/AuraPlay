@@ -43,22 +43,6 @@ class _OfflineVideoPlayerState extends State<OfflineVideoPlayer> {
 
         if (!mounted) return;
 
-        setState(() {
-          _controller = controller;
-          _isPlaying = true;
-        });
-      } catch (e) {
-        print("❌ Video initialization failed: $e");
-        setState(() {
-          _fileExists = false;
-        });
-      }
-    } else {
-      print("❌ Video file does not exist: ${widget.filePath}");
-      setState(() {
-        _fileExists = false;
-      });
-    }
   }
 
   @override
