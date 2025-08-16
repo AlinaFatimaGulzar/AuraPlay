@@ -38,6 +38,9 @@ class _UserListScreenState extends State<UserListScreen> {
                   _searchText = value.trim().toLowerCase();
                 });
               },
+              style: const TextStyle(color: Colors.black), // Ensures text shows while typing
+              keyboardType: TextInputType.text, // Helps keep keyboard stable
+              textInputAction: TextInputAction.search, // Avoids rebuild glitch
               decoration: InputDecoration(
                 hintText: "Search by name...",
                 filled: true,

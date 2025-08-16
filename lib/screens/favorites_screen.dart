@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -29,18 +28,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     if (user == null) return [];
 
     final snapshot = await FirebaseFirestore.instance
-        .collection('users')
+        .collection('Users')
         .doc(user!.uid)
-        .collection('favorites')
+        .collection('Favorites')
         .get();
 
     return snapshot.docs.map((doc) {
+      final data = doc.data() as Map<String, dynamic>;
       return {
         'id': doc.id,
-        'title': doc['title'],
-        'thumbnailUrl': doc['thumbnailUrl'],
-        'videoUrl': doc['videoUrl'],
-        'description': doc['description'],
+        'title': (data['title'] ?? '').toString(),
+        'thumbnailUrl': (data['thumbnailUrl'] ?? '').toString(),
+        'videoUrl': (data['videoUrl'] ?? '').toString(),
+        'description': (data['description'] ?? '').toString(),
       };
     }).toList();
   }
@@ -48,9 +48,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   Future<void> deleteFavorite(String id) async {
     if (user != null) {
       await FirebaseFirestore.instance
-          .collection('users')
+          .collection('Users')
           .doc(user!.uid)
-          .collection('favorites')
+          .collection('Favorites')
           .doc(id)
           .delete();
     }
@@ -94,46 +94,26 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final selectedTheme = themeProvider.selectedTheme;
 
-    // Theme-based styling
     BoxDecoration? backgroundDecoration;
-    bool useGlass = false;
     Color cardColor = Colors.white;
     Color textColor = Colors.black;
     Color titleColor = Colors.deepPurple;
 
-    switch (selectedTheme) {
-      case 'gradient':
-        backgroundDecoration = BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Colors.deepPurple.shade300, Colors.deepPurple.shade900],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
-        textColor = Colors.white;
-        break;
-
-      case 'glass':
-        backgroundDecoration = BoxDecoration(
-          color: Colors.white.withOpacity(0.2),
-        );
-        useGlass = true;
-        cardColor = Colors.white.withOpacity(0.1);
-        textColor = Colors.white;
-        break;
-
-      case 'neon':
-        backgroundDecoration = BoxDecoration(color: Colors.black);
-        cardColor = Colors.grey.shade900;
-        textColor = Colors.cyanAccent;
-        titleColor = Colors.cyanAccent;
-        break;
-
-      default:
-        backgroundDecoration = BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor);
-        cardColor = Theme.of(context).cardColor;
-        textColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-        break;
+    if (selectedTheme == 'purple') {
+      backgroundDecoration = BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Colors.deepPurple.shade300, Colors.deepPurple.shade900],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      );
+      textColor = Colors.white;
+    } else {
+      backgroundDecoration = BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+      );
+      cardColor = Theme.of(context).cardColor;
+      textColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     }
 
     return Scaffold(
@@ -143,11 +123,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           child: Column(
             children: [
               AppBar(
-                backgroundColor: selectedTheme == 'glass' ? Colors.black.withOpacity(0.5) : Colors.transparent,
+                backgroundColor: Colors.transparent,
                 elevation: 0,
                 title: Text(
                   'Your Favorites',
-                  style: TextStyle(color: textColor),
+                  style: TextStyle(color: textColor, fontWeight: FontWeight.w600, fontSize: 20),
                 ),
                 centerTitle: true,
                 iconTheme: IconThemeData(color: textColor),
@@ -157,9 +137,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   onRefresh: _refreshFavorites,
                   child: StreamBuilder<QuerySnapshot>(
                     stream: FirebaseFirestore.instance
-                        .collection('users')
+                        .collection('Users')
                         .doc(user?.uid)
-                        .collection('favorites')
+                        .collection('Favorites')
                         .snapshots(),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
@@ -175,12 +155,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         );
                       }
 
-                      final favorites = snapshot.data!.docs.map((doc) => {
-                        'id': doc.id,
-                        'title': doc['title'],
-                        'thumbnailUrl': doc['thumbnailUrl'],
-                        'videoUrl': doc['videoUrl'],
-                        'description': doc['description'],
+                      final favorites = snapshot.data!.docs.map((doc) {
+                        final data = doc.data() as Map<String, dynamic>;
+                        return {
+                          'id': doc.id,
+                          'title': (data['title'] ?? '').toString(),
+                          'thumbnailUrl': (data['thumbnailUrl'] ?? '').toString(),
+                          'videoUrl': (data['videoUrl'] ?? '').toString(),
+                          'description': (data['description'] ?? '').toString(),
+                        };
                       }).toList();
 
                       return GridView.builder(
@@ -201,7 +184,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               borderRadius: BorderRadius.circular(15),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.grey.withOpacity(0.3),
+                                  color: Colors.black.withOpacity(0.2),
                                   blurRadius: 8,
                                   offset: Offset(0, 4),
                                 ),
@@ -213,17 +196,22 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                                 ClipRRect(
                                   borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
                                   child: Image.network(
-                                    item['thumbnailUrl'],
+                                    (item['thumbnailUrl'] ?? '').toString(),
                                     height: 140,
                                     width: double.infinity,
                                     fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) => Container(
+                                      height: 140,
+                                      color: Colors.grey.shade300,
+                                      child: Icon(Icons.broken_image, color: Colors.grey, size: 40),
+                                    ),
                                   ),
                                 ),
                                 SizedBox(height: 8),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 8),
                                   child: Text(
-                                    item['title'],
+                                    (item['title'] ?? '').toString(),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -254,10 +242,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           return GestureDetector(
                             onTap: () {
                               final mediaItem = MediaItem(
-                                title: item['title'],
-                                thumbnailUrl: item['thumbnailUrl'],
-                                videoUrl: item['videoUrl'],
-                                description: item['description'],
+                                title: (item['title'] ?? '').toString(),
+                                thumbnailUrl: (item['thumbnailUrl'] ?? '').toString(),
+                                videoUrl: (item['videoUrl'] ?? '').toString(),
+                                description: (item['description'] ?? '').toString(),
                               );
                               Navigator.push(
                                 context,
@@ -267,17 +255,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               );
                             },
                             onLongPress: () {
-                              _confirmDelete(context, item['id']);
+                              _confirmDelete(context, item['id'].toString());
                             },
-                            child: useGlass
-                                ? ClipRRect(
-                              borderRadius: BorderRadius.circular(15),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                                child: content,
-                              ),
-                            )
-                                : content,
+                            child: content,
                           );
                         },
                       );
@@ -285,7 +265,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   ),
                 ),
               ),
-
             ],
           ),
         ),

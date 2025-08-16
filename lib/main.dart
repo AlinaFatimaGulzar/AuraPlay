@@ -19,6 +19,7 @@ import 'screens/friend_request_screen.dart';
 import 'screens/friend_list_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/downloads.dart';
+import 'package:auraplay/providers/user_provider.dart';
 import 'screens/offline_video_player.dart';
 
 import 'screens/add_friend_screen.dart';

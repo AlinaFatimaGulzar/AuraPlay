@@ -13,6 +13,14 @@ class FriendListScreen extends StatefulWidget {
 class _FriendListScreenState extends State<FriendListScreen> {
   final currentUid = FirebaseAuth.instance.currentUser!.uid;
 
+  late Future<List<String>> friendsFuture; // ✅ Store future to avoid rebuild fetch
+
+  @override
+  void initState() {
+    super.initState();
+    friendsFuture = fetchFriends(); // ✅ Fetch once here
+  }
+
   Future<List<String>> fetchFriends() async {
     final userDoc =
     await FirebaseFirestore.instance.collection('users').doc(currentUid).get();
@@ -28,7 +36,9 @@ class _FriendListScreenState extends State<FriendListScreen> {
       'friends': FieldValue.arrayRemove([friendUid]),
     });
 
-    setState(() {}); // Refresh the list after removal
+    setState(() {
+      friendsFuture = fetchFriends(); // ✅ Refresh only when needed
+    });
   }
 
   void showUnfriendDialog(BuildContext context, String friendUid, String friendName) {
@@ -85,7 +95,7 @@ class _FriendListScreenState extends State<FriendListScreen> {
         centerTitle: true,
       ),
       body: FutureBuilder<List<String>>(
-        future: fetchFriends(),
+        future: friendsFuture, // ✅ Using stored future
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -116,6 +126,7 @@ class _FriendListScreenState extends State<FriendListScreen> {
                   final friendName = friendData['name'] ?? 'No Name';
                   final friendEmail = friendData['email'] ?? '';
                   final friendImage = friendData['imageUrl'];
+                  final isOnline = friendData['isOnline'] ?? false;
 
                   return Card(
                     elevation: 3,
@@ -140,11 +151,33 @@ class _FriendListScreenState extends State<FriendListScreen> {
                         )
                             : null,
                       ),
-                      title: Text(friendName,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w600, fontSize: 16)),
+                      title: Row(
+                        children: [
+                          Text(friendName,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 16)),
+                          const SizedBox(width: 8),
+                          if (isOnline)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade100,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text(
+                                'Online',
+                                style: TextStyle(
+                                  color: Colors.green,
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                       subtitle: Text(friendEmail),
-                      trailing: const Icon(Icons.chat, color: Colors.deepPurple),
+                      trailing: const Icon(Icons.message_rounded, color: Colors.deepPurple),
                       onTap: () {
                         Navigator.push(
                           context,

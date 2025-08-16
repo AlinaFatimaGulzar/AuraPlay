@@ -152,7 +152,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Color _getColor(String senderId) {
     if (!messageColors.containsKey(senderId)) {
-      messageColors[senderId] = Colors.teal[300]!;
+      messageColors[senderId] = Theme.of(context).colorScheme.primary; // Changed to use theme primary color
     }
     return messageColors[senderId]!;
   }
@@ -171,7 +171,7 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           children: [
             AppBar(
-              backgroundColor: Colors.teal,
+              backgroundColor: Colors.purple,
               title: Row(
                 children: [
                   const CircleAvatar(child: Icon(Icons.person, color: Colors.white)),
@@ -265,7 +265,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     Icon(
                                       msgData['seen'] == true ? Icons.done_all : Icons.check,
                                       size: 16,
-                                      color: msgData['seen'] == true ? Colors.teal : Colors.grey,
+                                      color: msgData['seen'] == true ? Theme.of(context).colorScheme.primary : Colors.grey,
                                     )
                                 ],
                               ),
@@ -289,6 +289,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   Expanded(
                     child: TextField(
                       controller: messageController,
+                      style: const TextStyle(color: Colors.black), // FIX: ensures typed text is visible
                       onChanged: (text) => _setTyping(text.isNotEmpty),
                       decoration: InputDecoration(
                         hintText: "Type a message...",
@@ -305,7 +306,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   const SizedBox(width: 10),
                   CircleAvatar(
-                    backgroundColor: Colors.teal,
+                    backgroundColor: Colors.purple,
                     child: IconButton(
                       icon: const Icon(Icons.send, color: Colors.white),
                       onPressed: _sendMessage,

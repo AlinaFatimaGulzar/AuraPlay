@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:image_gallery_saver/image_gallery_saver.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 Future<String?> downloadVideo(
     String url,
@@ -10,45 +8,43 @@ Future<String?> downloadVideo(
       Function(double progress)? onProgress,
     }) async {
   try {
-    // ✅ Request correct permissions for Android 13+ / 14
-    if (Platform.isAndroid) {
-      final videoPermission = await Permission.videos.request();
-      final imagePermission = await Permission.photos.request();
-
-      if (!videoPermission.isGranted && !imagePermission.isGranted) {
-        print("❌ Media permission denied.");
-        return null;
-      }
-    }
-
     final Dio dio = Dio();
 
-    // ✅ Sanitize filename
+    // Sanitize filename
     filename = filename.replaceAll(RegExp(r'[^\w\s]+'), '_').trim();
 
-    // ✅ Use temporary storage directory
-    final Directory tempDir = await getTemporaryDirectory();
-    final String savePath = '${tempDir.path}/$filename.mp4';
-    print("📂 Temp download path: $savePath");
+    // Save in app's documents directory so OfflineDownloadsScreen can read it
+    final Directory dir = await getApplicationDocumentsDirectory();
+    final String savePath = '${dir.path}/$filename.mp4';
+    print("📂 Saving to: $savePath");
 
-    // ✅ Convert Google Drive link if applicable
+    // Skip if already downloaded
+    final file = File(savePath);
+    if (await file.exists()) {
+      print("⚠️ File already exists, skipping download.");
+      return savePath;
+    }
+
+    // Convert Google Drive link if needed
     if (url.contains("drive.google.com") && !url.contains("uc?export=download")) {
       final uri = Uri.parse(url);
-      final segments = uri.pathSegments;
-      final idIndex = segments.indexOf("d") + 1;
-      if (idIndex > 0 && idIndex < segments.length) {
-        final fileId = segments[idIndex];
+      String? fileId;
+      if (uri.pathSegments.contains("d")) {
+        fileId = uri.pathSegments[uri.pathSegments.indexOf("d") + 1];
+      } else if (uri.queryParameters.containsKey("id")) {
+        fileId = uri.queryParameters["id"];
+      }
+      if (fileId != null) {
         url = "https://drive.google.com/uc?export=download&id=$fileId";
-        print("Converted Google Drive URL: $url");
+        print("🔗 Converted Google Drive URL: $url");
       }
     }
 
-    // ✅ Download file
+    // Download video
     final response = await dio.download(
       url,
       savePath,
       options: Options(
-        headers: {"User-Agent": "Mozilla/5.0"},
         responseType: ResponseType.bytes,
         followRedirects: true,
         validateStatus: (status) => status != null && status < 500,
@@ -60,16 +56,11 @@ Future<String?> downloadVideo(
       },
     );
 
-    // ✅ Save to gallery if successful
-    if (response.statusCode == 200) {
-      print("✅ Download complete");
-
-      final result = await ImageGallerySaver.saveFile(savePath);
-      print("🖼 Saved to gallery: $result");
-
+    if (response.statusCode == 200 && await file.exists()) {
+      print("✅ Download complete: $savePath");
       return savePath;
     } else {
-      print("❌ Download failed with status: ${response.statusCode}");
+      print("❌ Download failed with status code: ${response.statusCode}");
       return null;
     }
   } catch (e) {

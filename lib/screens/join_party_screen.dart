@@ -73,7 +73,7 @@ class _JoinPartyScreenState extends State<JoinPartyScreen> {
       backgroundColor: Color(0xFFF7F3FF),
       appBar: AppBar(
         title: Text('Join Party'),
-        backgroundColor: Color(0xFF6C63FF),
+        backgroundColor: Colors.purple, // changed to purple
         elevation: 5,
       ),
       body: Padding(
@@ -101,9 +101,14 @@ class _JoinPartyScreenState extends State<JoinPartyScreen> {
                 children: [
                   TextField(
                     controller: _partyIdController,
+                    style: TextStyle(color: Colors.black), // text visible while typing
                     decoration: InputDecoration(
                       labelText: 'Enter Party ID',
-                      prefixIcon: Icon(Icons.vpn_key),
+                      labelStyle: TextStyle(color: Colors.purple), // label in purple
+                      prefixIcon: Icon(Icons.vpn_key, color: Colors.purple), // icon purple
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: Colors.purple), // underline purple
+                      ),
                     ),
                   ),
                   SizedBox(height: 10),
@@ -121,7 +126,7 @@ class _JoinPartyScreenState extends State<JoinPartyScreen> {
               icon: Icon(Icons.group_add_rounded),
               label: Text('Join Party'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Color(0xFF6C63FF),
+                backgroundColor: Colors.purple, // changed to purple
                 padding: EdgeInsets.symmetric(vertical: 15),
                 textStyle: TextStyle(fontSize: 16),
                 shape: RoundedRectangleBorder(

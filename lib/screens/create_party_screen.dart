@@ -79,7 +79,7 @@ class _CreatePartyScreenState extends State<CreatePartyScreen> {
       backgroundColor: Color(0xFFEFEAF6),
       appBar: AppBar(
         title: Text('Create Party'),
-        backgroundColor: Color(0xFF6C63FF),
+        backgroundColor: Colors.purple, // changed from blue to purple
         elevation: 5,
       ),
       body: Padding(
@@ -108,17 +108,27 @@ class _CreatePartyScreenState extends State<CreatePartyScreen> {
                   children: [
                     TextField(
                       controller: _partyIdController,
+                      style: TextStyle(color: Colors.black), // text while typing
                       decoration: InputDecoration(
                         labelText: 'Party ID',
-                        prefixIcon: Icon(Icons.vpn_key),
+                        labelStyle: TextStyle(color: Colors.purple), // label color
+                        prefixIcon: Icon(Icons.vpn_key, color: Colors.purple),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: Colors.purple),
+                        ),
                       ),
                     ),
                     SizedBox(height: 10),
                     TextField(
                       controller: _partyNameController,
+                      style: TextStyle(color: Colors.black), // text while typing
                       decoration: InputDecoration(
                         labelText: 'Party Name',
-                        prefixIcon: Icon(Icons.party_mode),
+                        labelStyle: TextStyle(color: Colors.purple),
+                        prefixIcon: Icon(Icons.party_mode, color: Colors.purple),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: Colors.purple),
+                        ),
                       ),
                     ),
                     SizedBox(height: 10),
@@ -142,7 +152,12 @@ class _CreatePartyScreenState extends State<CreatePartyScreen> {
                         return DropdownButtonFormField<String>(
                           decoration: InputDecoration(
                             labelText: 'Select a Video',
-                            prefixIcon: Icon(Icons.video_library),
+                            labelStyle: TextStyle(color: Colors.purple),
+                            prefixIcon:
+                            Icon(Icons.video_library, color: Colors.purple),
+                            focusedBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: Colors.purple),
+                            ),
                           ),
                           value: _selectedVideoId,
                           isExpanded: true,
@@ -151,14 +166,15 @@ class _CreatePartyScreenState extends State<CreatePartyScreen> {
                             final title = doc['title'] ?? 'Untitled';
                             return DropdownMenuItem<String>(
                               value: videoId,
-                              child: Text(title, overflow: TextOverflow.ellipsis),
+                              child: Text(title,
+                                  overflow: TextOverflow.ellipsis),
                             );
                           }).toList(),
                           onChanged: (val) {
                             setState(() {
                               _selectedVideoId = val!;
-                              final selectedDoc = videoDocs.firstWhere(
-                                      (doc) => doc.id == val);
+                              final selectedDoc = videoDocs
+                                  .firstWhere((doc) => doc.id == val);
                               _selectedVideoTitle =
                                   selectedDoc['title'] ?? 'Untitled';
                               _selectedVideoUrl =
@@ -177,7 +193,7 @@ class _CreatePartyScreenState extends State<CreatePartyScreen> {
                 icon: Icon(Icons.celebration_rounded),
                 label: Text('Create Party'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Color(0xFF6C63FF),
+                  backgroundColor: Colors.purple, // changed to purple
                   padding: EdgeInsets.symmetric(vertical: 15),
                   textStyle: TextStyle(fontSize: 16),
                   shape: RoundedRectangleBorder(
